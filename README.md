@@ -101,7 +101,7 @@ Nine variables. All of them are read directly from `process.env`.
 | Variable | Example | Purpose |
 | --- | --- | --- |
 | `DATABASE_URL` | `postgresql://user:pass@host:5432/db?sslmode=require` | Postgres connection for the app at runtime. |
-| `DIRECT_URL` | `postgresql://user:pass@host:5432/db` | Direct (non-pooled) connection. Prisma uses this for migrations — the Supabase **Session Pooler** on port `6543` does not support DDL. Point this at the direct host on `5432`. |
+| `DIRECT_URL` | `postgresql://user:pass@host:5432/db` | Direct (non-pooled) connection. Prisma uses this for migrations. Point it at the direct host on `5432`. At runtime, `src/lib/prisma.ts` switches Supabase pooler URLs to session mode on port `5432`, which is much faster than transaction mode with Prisma. |
 | `NEXTAUTH_SECRET` | `openssl rand -base64 32` | Signs the JWT session cookie. Generate a real one — never commit a placeholder. |
 | `NEXTAUTH_URL` | `http://localhost:3000` | Canonical app URL. Used by NextAuth for callbacks and as the QR base-URL fallback. Set this to your real domain in production. |
 | `GOOGLE_CLIENT_ID` | `xxxx.apps.googleusercontent.com` | Google OAuth client. |

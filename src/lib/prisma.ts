@@ -33,6 +33,15 @@ function buildDatasourceUrl() {
     if (!Number.isFinite(configuredLimit) || configuredLimit < 5) {
       url.searchParams.set('connection_limit', '5')
     }
+
+    // Supabase's transaction pooler + Prisma's `pgbouncer=true` mode adds
+    // ~4 extra network round-trips to every query (~570ms here). Session
+    // mode keeps prepared statements alive and answers a simple query in
+    // ~140ms, the same as the direct connection.
+    if (url.hostname.endsWith('.pooler.supabase.com')) {
+      url.searchParams.delete('pgbouncer')
+      url.port = '5432'
+    }
     if (!url.searchParams.has('pool_timeout')) {
       url.searchParams.set('pool_timeout', '20')
     }

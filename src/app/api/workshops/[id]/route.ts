@@ -37,15 +37,9 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
-    const workshop = await prisma.workshop.findUnique({
-      where: { id },
-      include: {
-        organizedBy: {
-          select: { name: true, email: true },
-        },
-        media: true,
-      },
-    });
+    // The edit form only needs the workshop fields, so don't pay for relation
+    // round-trips here.
+    const workshop = await prisma.workshop.findUnique({ where: { id } });
 
     if (!workshop) {
       return NextResponse.json({ message: "Workshop not found" }, { status: 404 });

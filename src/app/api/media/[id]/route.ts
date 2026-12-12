@@ -14,20 +14,16 @@ export async function DELETE(
     }
 
     const { id } = await params;
-    
-    // Check if media exists
-    const media = await prisma.media.findUnique({
+
+    // deleteMany returns a count, so one round-trip handles both the
+    // existence check and the delete.
+    const { count } = await prisma.media.deleteMany({
       where: { id },
     });
 
-    if (!media) {
+    if (count === 0) {
       return NextResponse.json({ message: "Media not found" }, { status: 404 });
     }
-
-    // Delete media from DB
-    await prisma.media.delete({
-      where: { id },
-    });
 
     return NextResponse.json({ message: "Media deleted" });
   } catch (error) {

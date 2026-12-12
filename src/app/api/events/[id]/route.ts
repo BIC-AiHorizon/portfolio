@@ -34,15 +34,9 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
-    const event = await prisma.event.findUnique({
-      where: { id },
-      include: {
-        organizedBy: {
-          select: { name: true, email: true },
-        },
-        media: true,
-      },
-    });
+    // The edit form only needs the event fields, so don't pay for relation
+    // round-trips here.
+    const event = await prisma.event.findUnique({ where: { id } });
 
     if (!event) {
       return NextResponse.json({ message: "Event not found" }, { status: 404 });

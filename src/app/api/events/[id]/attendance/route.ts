@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
-import { Prisma } from "@prisma/client";
+import { invalidateCachedQueries } from "@/lib/cache";
+import { isUniqueConstraintError } from "@/lib/db-errors";
 
 export async function POST(
   req: Request,
@@ -27,23 +28,30 @@ export async function POST(
       return NextResponse.json({ message: "Attendance can only be marked during ongoing events" }, { status: 400 });
     }
 
-    const [attendance] = await prisma.$transaction([
-      prisma.attendance.create({
-        data: {
-          userId,
-          eventId,
-          verifiedById: (session.user as any).id,
-        },
-      }),
-      prisma.registration.updateMany({
-        where: { userId, eventId },
-        data: { status: "ATTENDED" },
-      }),
-    ]);
+    // Insert attendance and flip the registration status atomically in one
+    // round-trip (a Prisma transaction costs several remote round-trips).
+    const attendanceId = crypto.randomUUID();
+
+    const [attendance] = await prisma.$queryRaw<
+      { id: string; userId: string; eventId: string | null; workshopId: string | null; verifiedById: string; timestamp: Date }[]
+    >`
+      WITH inserted AS (
+        INSERT INTO "Attendance" ("id", "userId", "eventId", "workshopId", "verifiedById")
+        VALUES (${attendanceId}, ${userId}, ${eventId}, NULL, ${(session.user as any).id})
+        RETURNING "id", "userId", "eventId", "workshopId", "verifiedById", "timestamp"
+      ), updated AS (
+        UPDATE "Registration"
+        SET "status" = 'ATTENDED', "updatedAt" = now()
+        WHERE "userId" = ${userId} AND "eventId" = ${eventId}
+      )
+      SELECT * FROM inserted
+    `;
+
+    invalidateCachedQueries();
 
     return NextResponse.json(attendance);
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    if (isUniqueConstraintError(error)) {
       return NextResponse.json({ message: "Attendance is already marked" }, { status: 200 });
     }
     return NextResponse.json({ message: "Internal server error" }, { status: 500 });
@@ -68,15 +76,17 @@ export async function DELETE(
       return NextResponse.json({ message: "Missing userId" }, { status: 400 });
     }
 
-    await prisma.attendance.deleteMany({
-      where: { userId, eventId },
-    });
+    await prisma.$executeRaw`
+      WITH deleted AS (
+        DELETE FROM "Attendance"
+        WHERE "userId" = ${userId} AND "eventId" = ${eventId}
+      )
+      UPDATE "Registration"
+      SET "status" = 'REGISTERED', "updatedAt" = now()
+      WHERE "userId" = ${userId} AND "eventId" = ${eventId}
+    `;
 
-    // Optionally revert registration status to REGISTERED
-    await prisma.registration.updateMany({
-      where: { userId, eventId },
-      data: { status: "REGISTERED" },
-    });
+    invalidateCachedQueries();
 
     return NextResponse.json({ message: "Attendance removed" });
   } catch (error) {

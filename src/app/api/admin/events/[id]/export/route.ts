@@ -19,18 +19,24 @@ export async function GET(
 
     const { id } = await params;
 
-    const event = await prisma.event.findUnique({
-      where: { id },
-      include: {
-        registrations: {
-          include: { user: { select: { name: true, email: true } } },
-          orderBy: { createdAt: "asc" },
+    const [event, registrations, attendances] = await Promise.all([
+      prisma.event.findUnique({ where: { id } }),
+      prisma.registration.findMany({
+        where: { eventId: id },
+        select: {
+          userId: true,
+          formResponses: true,
+          createdAt: true,
+          status: true,
+          user: { select: { name: true, email: true } },
         },
-        attendances: {
-          select: { userId: true, timestamp: true },
-        },
-      },
-    });
+        orderBy: { createdAt: "asc" },
+      }),
+      prisma.attendance.findMany({
+        where: { eventId: id },
+        select: { userId: true, timestamp: true },
+      }),
+    ]);
 
     if (!event) {
       return NextResponse.json({ message: "Event not found" }, { status: 404 });
@@ -38,7 +44,7 @@ export async function GET(
 
     // Build attendance lookup: userId -> timestamp
     const attendanceMap = new Map<string, Date>();
-    for (const att of event.attendances) {
+    for (const att of attendances) {
       attendanceMap.set(att.userId, att.timestamp);
     }
 
@@ -62,7 +68,7 @@ export async function GET(
     // Build rows
     const rows: string[][] = [allColumns];
 
-    event.registrations.forEach((reg, index) => {
+    registrations.forEach((reg, index) => {
       const formResponses = (reg.formResponses as Record<string, any>) || {};
       const attendanceTs = attendanceMap.get(reg.userId);
 

@@ -28,12 +28,29 @@ export async function POST(req: Request) {
     const itemId = match[2];
     const userId = match[3];
 
-    let item;
-    if (type === "workshop") {
-      item = await prisma.workshop.findUnique({ where: { id: itemId } });
-    } else {
-      item = await prisma.event.findUnique({ where: { id: itemId } });
-    }
+    const registrationWhere = type === "workshop"
+      ? { userId, workshopId: itemId }
+      : { userId, eventId: itemId };
+
+    const attendanceWhere = type === "workshop"
+      ? { userId_workshopId: { userId, workshopId: itemId } }
+      : { userId_eventId: { userId, eventId: itemId } };
+
+    const [item, user, registration, existingAttendance] = await Promise.all([
+      type === "workshop"
+        ? prisma.workshop.findUnique({ where: { id: itemId } })
+        : prisma.event.findUnique({ where: { id: itemId } }),
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, name: true, email: true },
+      }),
+      prisma.registration.findFirst({
+        where: registrationWhere,
+      }),
+      prisma.attendance.findUnique({
+        where: attendanceWhere as any,
+      }),
+    ]);
 
     if (!item) {
       return NextResponse.json(
@@ -48,27 +65,6 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
-
-    const registrationWhere = type === "workshop"
-      ? { userId, workshopId: itemId }
-      : { userId, eventId: itemId };
-
-    const attendanceWhere = type === "workshop"
-      ? { userId_workshopId: { userId, workshopId: itemId } }
-      : { userId_eventId: { userId, eventId: itemId } };
-
-    const [user, registration, existingAttendance] = await Promise.all([
-      prisma.user.findUnique({
-        where: { id: userId },
-        select: { id: true, name: true, email: true },
-      }),
-      prisma.registration.findFirst({
-        where: registrationWhere,
-      }),
-      prisma.attendance.findUnique({
-        where: attendanceWhere as any,
-      }),
-    ]);
 
     if (!user) {
       return NextResponse.json({ message: "User not found" }, { status: 404 });

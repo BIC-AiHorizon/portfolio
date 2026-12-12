@@ -120,23 +120,24 @@ export async function PATCH(
     const { id: workshopId } = await params;
     const userId = (session.user as any).id;
 
-    const workshop = await prisma.workshop.findUnique({
-      where: { id: workshopId },
-      select: { registrationType: true, formFields: true },
-    });
+    const [workshop, existingRegistration] = await Promise.all([
+      prisma.workshop.findUnique({
+        where: { id: workshopId },
+        select: { registrationType: true, formFields: true },
+      }),
+      prisma.registration.findUnique({
+        where: {
+          userId_workshopId: {
+            userId,
+            workshopId,
+          },
+        },
+      }),
+    ]);
 
     if (!workshop) {
       return NextResponse.json({ message: "Workshop not found" }, { status: 404 });
     }
-
-    const existingRegistration = await prisma.registration.findUnique({
-      where: {
-        userId_workshopId: {
-          userId,
-          workshopId,
-        },
-      },
-    });
 
     if (!existingRegistration) {
       return NextResponse.json({ message: "You are not registered for this workshop" }, { status: 404 });

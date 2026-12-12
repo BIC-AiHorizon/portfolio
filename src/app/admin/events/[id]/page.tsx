@@ -27,11 +27,14 @@ export default async function AdminEventDetailPage({
   const { id } = await params;
   const userQuery = ((await searchParams).users || "").trim();
 
-  const event = await prisma.event.findUnique({
-    where: { id },
-    include: {
-      registrations: {
-        where: userQuery
+  // Fetch each relation independently so the remote database round-trips run
+  // in parallel instead of one after another.
+  const [event, registrations, attendances, media] = await Promise.all([
+    prisma.event.findUnique({ where: { id } }),
+    prisma.registration.findMany({
+      where: {
+        eventId: id,
+        ...(userQuery
           ? {
               user: {
                 OR: [
@@ -40,20 +43,32 @@ export default async function AdminEventDetailPage({
                 ],
               },
             }
-          : undefined,
-        include: { user: { select: { id: true, name: true, email: true } } },
-        orderBy: { createdAt: "desc" },
+          : {}),
       },
-      attendances: { select: { userId: true, timestamp: true } },
-      media: true,
-    },
-  });
+      select: {
+        id: true,
+        userId: true,
+        createdAt: true,
+        status: true,
+        user: { select: { id: true, name: true, email: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.attendance.findMany({
+      where: { eventId: id },
+      select: { userId: true, timestamp: true },
+    }),
+    prisma.media.findMany({
+      where: { eventId: id },
+      orderBy: { createdAt: "asc" },
+    }),
+  ]);
 
   if (!event) notFound();
 
-  const attendeeIds = new Set(event.attendances.map((a) => a.userId));
+  const attendeeIds = new Set(attendances.map((a) => a.userId));
   const attendanceTimestamps = new Map<string, Date>();
-  for (const att of event.attendances) {
+  for (const att of attendances) {
     attendanceTimestamps.set(att.userId, att.timestamp);
   }
 
@@ -70,7 +85,11 @@ export default async function AdminEventDetailPage({
 
   return (
     <div className={styles.page}>
-      <RealtimeRefresher intervalMs={5000} />
+      {/* Live attendance only matters while an item is ongoing; open items
+          just need new registrations, and completed items are frozen. */}
+      {event.status !== "COMPLETED" && (
+        <RealtimeRefresher intervalMs={event.status === "ONGOING" ? 5000 : 15000} />
+      )}
       <header className={styles.header}>
         <div className={styles.headerTop}>
           <div className={styles.headerTitle}>
@@ -97,11 +116,11 @@ export default async function AdminEventDetailPage({
       <div className={styles.stats}>
         <div className={`${styles.statCard} glass-card`}>
           <h3>Registrations</h3>
-          <p>{event.registrations.length}</p>
+          <p>{registrations.length}</p>
         </div>
         <div className={`${styles.statCard} glass-card`} style={{ color: "var(--success)" }}>
           <h3>Attendees</h3>
-          <p>{event.attendances.length}</p>
+          <p>{attendances.length}</p>
         </div>
         <div className={`${styles.statCard} glass-card`}>
           <h3>Audience</h3>
@@ -137,7 +156,7 @@ export default async function AdminEventDetailPage({
                   </tr>
                 </thead>
                 <tbody>
-                  {event.registrations.map((reg) => {
+                  {registrations.map((reg) => {
                     const isPresent = attendeeIds.has(reg.userId);
                     return (
                       <tr key={reg.id}>
@@ -181,7 +200,7 @@ export default async function AdminEventDetailPage({
                   })}
                 </tbody>
               </table>
-              {event.registrations.length === 0 && (
+              {registrations.length === 0 && (
                 <p className={styles.noData}>{userQuery ? "No matching users found." : "No users registered yet."}</p>
               )}
             </div>
@@ -193,7 +212,7 @@ export default async function AdminEventDetailPage({
             <h2>Event Gallery</h2>
             <div className={`${styles.mediaSection} glass-card`}>
               <div className={styles.mediaGrid}>
-                {event.media.map((m) => (
+                {media.map((m) => (
                   <div key={m.id} className={styles.mediaItem} style={{ position: "relative" }}>
                     <DeleteMediaButton id={m.id} />
                     <img src={m.url} alt="Event Media" />

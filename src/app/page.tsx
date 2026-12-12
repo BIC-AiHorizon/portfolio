@@ -73,8 +73,8 @@ export default async function Home() {
           </div>
 
           <h1 className={styles.heroTitle}>
-            Collaboration<br />
-            <span className={styles.gradientText}>For Innovation</span>
+            Out of the Box,<br />
+            <span className={styles.gradientText}>Beyond Intelligence</span>
           </h1>
 
           <p className={styles.heroDescription}>
