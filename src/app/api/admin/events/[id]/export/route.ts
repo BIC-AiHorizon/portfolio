@@ -23,11 +23,11 @@ export async function GET(
       where: { id },
       include: {
         registrations: {
-          include: { user: true },
+          include: { user: { select: { name: true, email: true } } },
           orderBy: { createdAt: "asc" },
         },
         attendances: {
-          include: { user: true },
+          select: { userId: true, timestamp: true },
         },
       },
     });

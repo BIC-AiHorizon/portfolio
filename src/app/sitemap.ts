@@ -1,18 +1,12 @@
 import type { MetadataRoute } from 'next'
-import prisma from '@/lib/prisma'
+import { getSitemapEntries } from '@/lib/data'
+
+export const revalidate = 3600
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = 'https://aihorizon-omega.vercel.app'
 
-  // Fetch all events and workshops from the database
-  const [events, workshops] = await Promise.all([
-    prisma.event.findMany({
-      select: { id: true, updatedAt: true },
-    }),
-    prisma.workshop.findMany({
-      select: { id: true, updatedAt: true },
-    }),
-  ])
+  const [events, workshops] = await getSitemapEntries()
 
   // Static routes
   const staticRoutes: MetadataRoute.Sitemap = [

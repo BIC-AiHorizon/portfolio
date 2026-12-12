@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { cachedQuery } from "@/lib/cache";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
@@ -18,23 +19,33 @@ export default async function AdminWorkshopsPage({
 
   const query = ((await searchParams).q || "").trim();
 
-  const workshops = await prisma.workshop.findMany({
-    where: query
-      ? {
-          OR: [
-            { title: { contains: query, mode: "insensitive" } },
-            { description: { contains: query, mode: "insensitive" } },
-            { speakers: { contains: query, mode: "insensitive" } },
-          ],
-        }
-      : undefined,
-    orderBy: { startDate: "desc" },
-    include: {
-      _count: {
-        select: { registrations: true, attendances: true },
-      },
-    },
-  });
+  const workshops = await cachedQuery(
+    `admin:workshops:${query}`,
+    () =>
+      prisma.workshop.findMany({
+        where: query
+          ? {
+              OR: [
+                { title: { contains: query, mode: "insensitive" } },
+                { description: { contains: query, mode: "insensitive" } },
+                { speakers: { contains: query, mode: "insensitive" } },
+              ],
+            }
+          : undefined,
+        orderBy: { startDate: "desc" },
+        select: {
+          id: true,
+          title: true,
+          schedule: true,
+          startDate: true,
+          status: true,
+          _count: {
+            select: { registrations: true, attendances: true },
+          },
+        },
+      }),
+    10_000
+  );
 
   return (
     <div className={styles.page}>

@@ -21,7 +21,7 @@ const workshopUpdateSchema = z.object({
     label: z.string(),
     url: z.string().url(),
   })).optional(),
-  audienceType: z.enum(["COLLEGE_ONLY", "PUBLIC_ONLY", "BOTH"]).optional(),
+  audienceType: z.enum(["COLLEGE_ONLY", "PUBLIC_ONLY", "BOTH", "MEMBERS_ONLY"]).optional(),
   registrationType: z.enum(["BUTTON", "FORM"]).optional(),
   formFields: z.array(z.object({
     label: z.string(),

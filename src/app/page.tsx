@@ -1,4 +1,4 @@
-import prisma from "@/lib/prisma";
+import { getHomeTimeline } from "@/lib/data";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { HeroActions, JoinCTA } from "@/components/home/HomeActions";
 import styles from "./Home.module.css";
@@ -36,22 +36,7 @@ const formatTimelineDate = (item: TimelineItem) => {
 };
 
 export default async function Home() {
-  // Fetch data on the server
-  const [eventsData, workshopsData] = await Promise.all([
-    prisma.event.findMany({
-      take: 3,
-      orderBy: { startDate: "desc" },
-      select: { id: true, title: true, description: true, createdAt: true, startDate: true }
-    }),
-    prisma.workshop.findMany({
-      take: 3,
-      orderBy: { schedule: "desc" },
-      select: { id: true, title: true, description: true, createdAt: true, startDate: true, schedule: true }
-    })
-  ]);
-
-  const events = eventsData as any[];
-  const workshops = workshopsData as any[];
+  const [events, workshops] = await getHomeTimeline();
 
   return (
     <div className={styles.page}>

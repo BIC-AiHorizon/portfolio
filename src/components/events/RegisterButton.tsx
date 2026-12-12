@@ -13,8 +13,9 @@ interface RegisterButtonProps {
   isOpen: boolean;
   registrationType: "BUTTON" | "FORM";
   formFields: FormField[];
-  audienceType: "COLLEGE_ONLY" | "PUBLIC_ONLY" | "BOTH";
+  audienceType: "COLLEGE_ONLY" | "PUBLIC_ONLY" | "BOTH" | "MEMBERS_ONLY";
   userEmail?: string;
+  userRole?: string;
   registrationStatus?: string | null;
   initialFormResponses?: Record<string, any>;
   userQrDataUrl?: string;
@@ -30,6 +31,7 @@ export const RegisterButton = ({
   formFields,
   audienceType,
   userEmail,
+  userRole,
   registrationStatus,
   initialFormResponses = {},
   userQrDataUrl,
@@ -102,12 +104,22 @@ export const RegisterButton = ({
   }
   
   if (audienceType === "COLLEGE_ONLY") {
-    if (!userEmail || !userEmail.endsWith("@bicnepal.edu.np")) {
+    if (!userEmail || !userEmail.toLowerCase().endsWith("@bicnepal.edu.np")) {
       return <div className={styles.closed}>This event is for college members only</div>;
     }
   } else if (audienceType === "PUBLIC_ONLY") {
-    if (!userEmail || !userEmail.endsWith("@gmail.com")) {
+    if (!userEmail || !userEmail.toLowerCase().endsWith("@gmail.com")) {
       return <div className={styles.closed}>This event is for general public only</div>;
+    }
+  } else if (audienceType === "MEMBERS_ONLY") {
+    const role = userRole ?? (session?.user as any)?.role;
+    if (!session) {
+      return <div className={styles.closed}>This event is for AI Horizon members only</div>;
+    }
+    // If the JWT predates roles, let the server (which checks the database)
+    // make the final call instead of hiding registration.
+    if (role && role !== "MEMBER" && role !== "ADMIN") {
+      return <div className={styles.closed}>This event is for AI Horizon members only</div>;
     }
   }
 

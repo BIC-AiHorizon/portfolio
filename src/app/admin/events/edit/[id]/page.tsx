@@ -19,7 +19,7 @@ export default function EditEventPage({ params }: { params: Promise<{ id: string
     endTime: "",
     dailySchedules: [] as { date: string; startTime: string; endTime: string }[],
     externalLinks: [] as { label: string, url: string }[],
-    audienceType: "BOTH" as "COLLEGE_ONLY" | "PUBLIC_ONLY" | "BOTH",
+    audienceType: "BOTH" as "COLLEGE_ONLY" | "PUBLIC_ONLY" | "BOTH" | "MEMBERS_ONLY",
     registrationType: "BUTTON" as "BUTTON" | "FORM",
     formFields: [] as { label: string; type: string; required: boolean; options?: string[] }[],
   });
@@ -285,11 +285,12 @@ export default function EditEventPage({ params }: { params: Promise<{ id: string
           <label>Audience Type</label>
           <select
             value={formData.audienceType}
-            onChange={(e) => setFormData({ ...formData, audienceType: e.target.value as "COLLEGE_ONLY" | "PUBLIC_ONLY" | "BOTH" })}
+            onChange={(e) => setFormData({ ...formData, audienceType: e.target.value as "COLLEGE_ONLY" | "PUBLIC_ONLY" | "BOTH" | "MEMBERS_ONLY" })}
           >
             <option value="BOTH">Everyone (College + Public)</option>
             <option value="COLLEGE_ONLY">College Only (@bicnepal.edu.np)</option>
             <option value="PUBLIC_ONLY">General Public (@gmail.com)</option>
+            <option value="MEMBERS_ONLY">Members Only (AI Horizon Members)</option>
           </select>
         </div>
 

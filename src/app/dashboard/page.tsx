@@ -1,8 +1,9 @@
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { getAdminCounts } from "@/lib/data";
+import { getQrDataUrl } from "@/lib/qr-cache";
 import { redirect } from "next/navigation";
-import QRCode from "qrcode";
 import QrScanner from "@/components/dashboard/QrScanner";
 import { DashboardQrButton } from "@/components/dashboard/DashboardQrButton";
 import styles from "./Dashboard.module.css";
@@ -14,42 +15,55 @@ export default async function DashboardPage() {
   const userId = (session.user as any).id;
   const isAdmin = (session.user as any).role === "ADMIN";
 
-  const [
-    registrations, 
-    attendances,
-    totalEvents,
-    totalWorkshops
-  ] = await Promise.all([
+  const [registrations, attendances, counts] = await Promise.all([
     prisma.registration.findMany({
       where: { userId },
-      include: { event: true, workshop: true },
+      select: {
+        id: true,
+        eventId: true,
+        workshopId: true,
+        status: true,
+        formResponses: true,
+        createdAt: true,
+        event: { select: { id: true, title: true } },
+        workshop: { select: { id: true, title: true } },
+      },
       orderBy: { createdAt: "desc" },
     }),
     prisma.attendance.findMany({
       where: { userId },
-      include: { event: true, workshop: true },
+      select: {
+        id: true,
+        timestamp: true,
+        event: { select: { id: true, title: true } },
+        workshop: { select: { id: true, title: true } },
+      },
       orderBy: { timestamp: "desc" },
     }),
-    prisma.event.count(),
-    prisma.workshop.count(),
+    getAdminCounts(),
   ]);
+
+  const totalEvents = counts?.events ?? 0;
+  const totalWorkshops = counts?.workshops ?? 0;
 
   const attended = registrations.filter((r) => r.status === "ATTENDED").length;
   const totalRegistrations = registrations.length;
 
-  // Generate QR codes for each registration
-  const registrationQrCodes: Record<string, string> = {};
-  for (const reg of registrations) {
-    const type = reg.eventId ? "EVENT" : "WORKSHOP";
-    const itemId = reg.eventId || reg.workshopId;
-    if (itemId) {
+  // Generate (or reuse cached) QR codes for each registration in parallel
+  const qrEntries = await Promise.all(
+    registrations.map(async (reg) => {
+      const type = reg.eventId ? "EVENT" : "WORKSHOP";
+      const itemId = reg.eventId || reg.workshopId;
+      if (!itemId) return null;
+
       const qrContent = `AIHORIZON:${type}:${itemId}:USER:${userId}`;
-      registrationQrCodes[reg.id] = await QRCode.toDataURL(qrContent, {
-        width: 280,
-        margin: 2,
-        color: { dark: "#fafaf9", light: "#1c1917" },
-      });
-    }
+      return [reg.id, await getQrDataUrl(qrContent, 280)] as const;
+    })
+  );
+
+  const registrationQrCodes: Record<string, string> = {};
+  for (const entry of qrEntries) {
+    if (entry) registrationQrCodes[entry[0]] = entry[1];
   }
 
   return (

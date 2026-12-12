@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { cachedQuery } from "@/lib/cache";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
@@ -18,17 +19,29 @@ export default async function AdminUsersPage({
 
   const query = ((await searchParams).q || "").trim();
 
-  const users = await prisma.user.findMany({
-    where: query
-      ? {
-          OR: [
-            { name: { contains: query, mode: "insensitive" } },
-            { email: { contains: query, mode: "insensitive" } },
-          ],
-        }
-      : undefined,
-    orderBy: { createdAt: "desc" },
-  });
+  const users = await cachedQuery(
+    `admin:users:${query}`,
+    () =>
+      prisma.user.findMany({
+        where: query
+          ? {
+              OR: [
+                { name: { contains: query, mode: "insensitive" } },
+                { email: { contains: query, mode: "insensitive" } },
+              ],
+            }
+          : undefined,
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          createdAt: true,
+        },
+      }),
+    10_000
+  );
 
   return (
     <div className={styles.page}>

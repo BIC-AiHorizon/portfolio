@@ -3,18 +3,17 @@ import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import styles from "./Admin.module.css";
-import prisma from "@/lib/prisma";
+import { getAdminCounts } from "@/lib/data";
 
 export default async function AdminDashboard() {
   const session = await getServerSession(authOptions);
   if (!session || (session.user as any).role !== "ADMIN") redirect("/");
 
-  const [eventsCount, workshopsCount, usersCount, registrationsCount] = await Promise.all([
-    prisma.event.count(),
-    prisma.workshop.count(),
-    prisma.user.count(),
-    prisma.registration.count(),
-  ]);
+  const counts = await getAdminCounts();
+  const eventsCount = counts?.events ?? 0;
+  const workshopsCount = counts?.workshops ?? 0;
+  const usersCount = counts?.users ?? 0;
+  const registrationsCount = counts?.registrations ?? 0;
 
   const stats = [
     { label: "Users", value: usersCount, icon: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>, color: "var(--primary)" },

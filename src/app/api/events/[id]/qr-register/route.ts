@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
+import { checkAudienceAccess } from "@/lib/audience";
 import { getQrFriendlyError } from "@/lib/qr-errors";
 
 export async function POST(
@@ -47,19 +49,14 @@ export async function POST(
       );
     }
 
-    const whereClause = type === "workshop"
-      ? { userId_workshopId: { userId, workshopId: id } }
-      : { userId_eventId: { userId, eventId: id } };
-
-    const existing = await prisma.registration.findUnique({
-      where: whereClause as any,
-    });
-
-    if (existing) {
-      return NextResponse.json(
-        { message: `You are already registered for this ${type}`, alreadyRegistered: true },
-        { status: 200 }
-      );
+    const audienceCheck = await checkAudienceAccess(
+      userId,
+      session.user?.email || "",
+      item.audienceType,
+      type
+    );
+    if (!audienceCheck.allowed) {
+      return NextResponse.json({ message: audienceCheck.message }, { status: 403 });
     }
 
     const registration = await prisma.registration.create({
@@ -76,6 +73,12 @@ export async function POST(
       { status: 201 }
     );
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return NextResponse.json(
+        { message: "You are already registered", alreadyRegistered: true },
+        { status: 200 }
+      );
+    }
     console.error("QR Register Error:", error);
     const friendlyError = getQrFriendlyError(error);
     if (friendlyError) {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 
 export async function POST(req: Request) {
   try {
@@ -17,21 +18,12 @@ export async function POST(req: Request) {
     }
 
     // Find the user by email
-    const user = await prisma.user.findUnique({ where: { email } });
+    const user = await prisma.user.findUnique({
+      where: { email },
+      select: { id: true },
+    });
     if (!user) {
       return NextResponse.json({ message: "User not found with this email" }, { status: 404 });
-    }
-
-    // Check if already registered
-    const existingRegistration = await prisma.registration.findFirst({
-      where: {
-        userId: user.id,
-        ...(eventId ? { eventId } : { workshopId }),
-      },
-    });
-
-    if (existingRegistration) {
-      return NextResponse.json({ message: "User is already registered" }, { status: 400 });
     }
 
     const registration = await prisma.registration.create({
@@ -45,6 +37,9 @@ export async function POST(req: Request) {
 
     return NextResponse.json(registration, { status: 201 });
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return NextResponse.json({ message: "User is already registered" }, { status: 400 });
+    }
     return NextResponse.json({ message: "Internal server error" }, { status: 500 });
   }
 }

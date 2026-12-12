@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { cachedQuery } from "@/lib/cache";
 import { z } from "zod";
 
 const eventSchema = z.object({
@@ -19,7 +20,7 @@ const eventSchema = z.object({
     label: z.string(),
     url: z.string().url(),
   })).optional(),
-  audienceType: z.enum(["COLLEGE_ONLY", "PUBLIC_ONLY", "BOTH"]).optional(),
+  audienceType: z.enum(["COLLEGE_ONLY", "PUBLIC_ONLY", "BOTH", "MEMBERS_ONLY"]).optional(),
   registrationType: z.enum(["BUTTON", "FORM"]).optional(),
   formFields: z.array(z.object({
     label: z.string(),
@@ -31,14 +32,19 @@ const eventSchema = z.object({
 
 export async function GET() {
   try {
-    const events = await prisma.event.findMany({
-      include: {
-        organizedBy: {
-          select: { name: true, email: true },
-        },
-      },
-      orderBy: [{ startDate: "desc" }, { createdAt: "desc" }],
-    });
+    const events = await cachedQuery(
+      "api:events:list",
+      () =>
+        prisma.event.findMany({
+          include: {
+            organizedBy: {
+              select: { name: true, email: true },
+            },
+          },
+          orderBy: [{ startDate: "desc" }, { createdAt: "desc" }],
+        }),
+      15_000
+    );
     return NextResponse.json(events);
   } catch (error) {
     return NextResponse.json({ message: "Error fetching events" }, { status: 500 });

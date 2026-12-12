@@ -20,7 +20,7 @@ export default function NewWorkshopPage() {
     dailySchedules: [] as { date: string; startTime: string; endTime: string }[],
     status: "OPEN_FOR_REGISTRATION",
     externalLinks: [] as { label: string, url: string }[],
-    audienceType: "BOTH" as "COLLEGE_ONLY" | "PUBLIC_ONLY" | "BOTH",
+    audienceType: "BOTH" as "COLLEGE_ONLY" | "PUBLIC_ONLY" | "BOTH" | "MEMBERS_ONLY",
     registrationType: "BUTTON" as "BUTTON" | "FORM",
     formFields: [] as { label: string; type: string; required: boolean; options?: string[] }[],
   });
@@ -278,6 +278,7 @@ export default function NewWorkshopPage() {
             <option value="BOTH">Everyone (College + Public)</option>
             <option value="COLLEGE_ONLY">College Only (@bicnepal.edu.np)</option>
             <option value="PUBLIC_ONLY">General Public (@gmail.com)</option>
+            <option value="MEMBERS_ONLY">Members Only (AI Horizon Members)</option>
           </select>
         </div>
 

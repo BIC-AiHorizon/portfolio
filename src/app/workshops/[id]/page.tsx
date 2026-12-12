@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import prisma from "@/lib/prisma";
+import { getWorkshopDetail } from "@/lib/data";
+import { getQrDataUrl } from "@/lib/qr-cache";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { notFound } from "next/navigation";
-import { headers } from "next/headers";
 import { RegisterButton } from "@/components/events/RegisterButton";
 import { ExternalLinkIcon, CalendarIcon, ClockIcon } from "@/components/icons";
-import QRCode from "qrcode";
 import styles from "./WorkshopDetail.module.css";
 import { getQrAccess } from "@/lib/qr-access";
 
@@ -18,10 +18,7 @@ const STATUS_LABEL: Record<string, string> = {
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
-  const workshop = await prisma.workshop.findUnique({
-    where: { id },
-    select: { title: true, description: true },
-  });
+  const workshop = await getWorkshopDetail(id);
   if (!workshop) return { title: "Workshop Not Found" };
   return {
     title: workshop.title,
@@ -37,27 +34,18 @@ export default async function WorkshopDetailPage({ params }: { params: Promise<{
   const user = session?.user as any;
   const isAdmin = user?.role === "ADMIN";
 
-  const workshop = await prisma.workshop.findUnique({
-    where: { id },
-    include: { organizedBy: { select: { name: true } }, media: true },
-  });
+  const [workshop, registration] = await Promise.all([
+    getWorkshopDetail(id),
+    session
+      ? prisma.registration.findUnique({
+          where: { userId_workshopId: { userId: user.id, workshopId: id } },
+        })
+      : Promise.resolve(null),
+  ]);
 
   if (!workshop) notFound();
 
-  let isRegistered = false;
-  let registration: any = null;
-  if (session) {
-    registration = await prisma.registration.findUnique({
-      where: { userId_workshopId: { userId: user.id, workshopId: id } },
-    });
-    isRegistered = !!registration;
-  }
-
-  // Get the current host for QR code generation
-  const headersList = await headers();
-  const host = headersList.get("host");
-  const protocol = host?.includes("localhost") ? "http" : "https";
-  const baseUrl = host ? `${protocol}://${host}` : (process.env.NEXTAUTH_URL || "http://localhost:3000");
+  const isRegistered = !!registration;
 
   const isOngoing = workshop.status === "ONGOING";
   const qrAccess = getQrAccess({
@@ -66,24 +54,10 @@ export default async function WorkshopDetailPage({ params }: { params: Promise<{
     isAdmin,
   });
   
-  const qrUrl = isOngoing 
-    ? `${baseUrl}/attendance/workshop/${id}` 
-    : `${baseUrl}/register/workshop/${id}`;
-
-  const qrDataUrl = await QRCode.toDataURL(qrUrl, {
-    width: 220,
-    margin: 2,
-    color: { dark: "#fafaf9", light: "#1c1917" },
-  });
-
   let userQrDataUrl: string | null = null;
   if (isRegistered && user) {
     const userQrContent = `AIHORIZON:WORKSHOP:${id}:USER:${user.id}`;
-    userQrDataUrl = await QRCode.toDataURL(userQrContent, {
-      width: 280,
-      margin: 2,
-      color: { dark: "#fafaf9", light: "#1c1917" },
-    });
+    userQrDataUrl = await getQrDataUrl(userQrContent, 280);
   }
 
   const externalLinks = (workshop.externalLinks as any[]) || [];
@@ -205,13 +179,14 @@ export default async function WorkshopDetailPage({ params }: { params: Promise<{
                 type="workshop"
                 isRegistered={isRegistered}
                 registrationStatus={registration?.status || null}
-                initialFormResponses={registration?.formResponses || {}}
+                initialFormResponses={(registration?.formResponses as Record<string, unknown> | null) || {}}
                 isOpen={workshop.status === "OPEN_FOR_REGISTRATION"}
                 eventStatus={workshop.status}
                 registrationType={(workshop as any).registrationType || "BUTTON"}
                 formFields={((workshop as any).formFields as any[]) || []}
-                audienceType={(workshop as any).audienceType || "BOTH"}
+                audienceType={workshop.audienceType as "COLLEGE_ONLY" | "PUBLIC_ONLY" | "BOTH" | "MEMBERS_ONLY"}
                 userEmail={user?.email || ""}
+                userRole={user?.role}
                 userQrDataUrl={userQrDataUrl || undefined}
               />
 

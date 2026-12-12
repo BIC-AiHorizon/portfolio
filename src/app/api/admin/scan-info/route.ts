@@ -49,22 +49,30 @@ export async function POST(req: Request) {
       );
     }
 
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { id: true, name: true, email: true },
-    });
-
-    if (!user) {
-      return NextResponse.json({ message: "User not found" }, { status: 404 });
-    }
-
     const registrationWhere = type === "workshop"
       ? { userId, workshopId: itemId }
       : { userId, eventId: itemId };
 
-    const registration = await prisma.registration.findFirst({
-      where: registrationWhere,
-    });
+    const attendanceWhere = type === "workshop"
+      ? { userId_workshopId: { userId, workshopId: itemId } }
+      : { userId_eventId: { userId, eventId: itemId } };
+
+    const [user, registration, existingAttendance] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, name: true, email: true },
+      }),
+      prisma.registration.findFirst({
+        where: registrationWhere,
+      }),
+      prisma.attendance.findUnique({
+        where: attendanceWhere as any,
+      }),
+    ]);
+
+    if (!user) {
+      return NextResponse.json({ message: "User not found" }, { status: 404 });
+    }
 
     if (!registration) {
       return NextResponse.json(
@@ -72,14 +80,6 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
-
-    const attendanceWhere = type === "workshop"
-      ? { userId_workshopId: { userId, workshopId: itemId } }
-      : { userId_eventId: { userId, eventId: itemId } };
-
-    const existingAttendance = await prisma.attendance.findUnique({
-      where: attendanceWhere as any,
-    });
 
     return NextResponse.json({
       success: true,

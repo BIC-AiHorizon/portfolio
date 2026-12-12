@@ -45,6 +45,7 @@ enum AudienceType {
   COLLEGE_ONLY
   PUBLIC_ONLY
   BOTH
+  MEMBERS_ONLY
 }
 
 enum RegistrationType {
@@ -69,6 +70,9 @@ model User {
   attendances        Attendance[]    @relation("UserAttendance")
   verifiedAttendances Attendance[]   @relation("AdminVerification")
   uploadedMedia      Media[]
+
+  @@index([role])
+  @@index([createdAt])
 }
 
 model Event {
@@ -98,6 +102,12 @@ model Event {
   registrations Registration[]
   attendances   Attendance[]
   media         Media[]
+
+  @@index([startDate])
+  @@index([createdAt])
+  @@index([status])
+  @@index([audienceType])
+  @@index([organizedById])
 }
 
 model Workshop {
@@ -130,6 +140,13 @@ model Workshop {
   registrations Registration[]
   attendances   Attendance[]
   media         Media[]
+
+  @@index([startDate])
+  @@index([schedule])
+  @@index([createdAt])
+  @@index([status])
+  @@index([audienceType])
+  @@index([organizedById])
 }
 
 model Registration {
@@ -147,6 +164,10 @@ model Registration {
 
   @@unique([userId, eventId])
   @@unique([userId, workshopId])
+  @@index([eventId, createdAt])
+  @@index([workshopId, createdAt])
+  @@index([userId, createdAt])
+  @@index([status])
 }
 
 model Attendance {
@@ -163,6 +184,10 @@ model Attendance {
 
   @@unique([userId, eventId])
   @@unique([userId, workshopId])
+  @@index([eventId, timestamp])
+  @@index([workshopId, timestamp])
+  @@index([userId])
+  @@index([timestamp])
 }
 
 model Media {
@@ -176,4 +201,8 @@ model Media {
   uploadedBy    User      @relation(fields: [uploadedById], references: [id])
   uploadedById  String
   createdAt     DateTime  @default(now())
+
+  @@index([eventId])
+  @@index([workshopId])
+  @@index([createdAt])
 }

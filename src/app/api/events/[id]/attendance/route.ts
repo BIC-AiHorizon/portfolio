@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 
 export async function POST(
   req: Request,
@@ -16,29 +17,35 @@ export async function POST(
     const { id: eventId } = await params;
     const { userId } = await req.json();
 
-    const event = await prisma.event.findUnique({ where: { id: eventId } });
+    const event = await prisma.event.findUnique({
+      where: { id: eventId },
+      select: { status: true },
+    });
     if (!event) return NextResponse.json({ message: "Event not found" }, { status: 404 });
 
     if (event.status !== "ONGOING") {
       return NextResponse.json({ message: "Attendance can only be marked during ongoing events" }, { status: 400 });
     }
 
-    const attendance = await prisma.attendance.create({
-      data: {
-        userId,
-        eventId,
-        verifiedById: (session.user as any).id,
-      },
-    });
-
-    // Also update registration status
-    await prisma.registration.update({
-      where: { userId_eventId: { userId, eventId } },
-      data: { status: "ATTENDED" },
-    }).catch(() => { /* User might not have registered but attended, that's fine for some cases */ });
+    const [attendance] = await prisma.$transaction([
+      prisma.attendance.create({
+        data: {
+          userId,
+          eventId,
+          verifiedById: (session.user as any).id,
+        },
+      }),
+      prisma.registration.updateMany({
+        where: { userId, eventId },
+        data: { status: "ATTENDED" },
+      }),
+    ]);
 
     return NextResponse.json(attendance);
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return NextResponse.json({ message: "Attendance is already marked" }, { status: 200 });
+    }
     return NextResponse.json({ message: "Internal server error" }, { status: 500 });
   }
 }

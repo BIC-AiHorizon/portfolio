@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { cachedQuery } from "@/lib/cache";
 import { z } from "zod";
 
 const workshopSchema = z.object({
@@ -22,7 +23,7 @@ const workshopSchema = z.object({
     label: z.string(),
     url: z.string().url(),
   })).optional(),
-  audienceType: z.enum(["COLLEGE_ONLY", "PUBLIC_ONLY", "BOTH"]).optional(),
+  audienceType: z.enum(["COLLEGE_ONLY", "PUBLIC_ONLY", "BOTH", "MEMBERS_ONLY"]).optional(),
   registrationType: z.enum(["BUTTON", "FORM"]).optional(),
   formFields: z.array(z.object({
     label: z.string(),
@@ -34,14 +35,19 @@ const workshopSchema = z.object({
 
 export async function GET() {
   try {
-    const workshops = await prisma.workshop.findMany({
-      include: {
-        organizedBy: {
-          select: { name: true, email: true },
-        },
-      },
-      orderBy: [{ schedule: "desc" }, { createdAt: "desc" }],
-    });
+    const workshops = await cachedQuery(
+      "api:workshops:list",
+      () =>
+        prisma.workshop.findMany({
+          include: {
+            organizedBy: {
+              select: { name: true, email: true },
+            },
+          },
+          orderBy: [{ schedule: "desc" }, { createdAt: "desc" }],
+        }),
+      15_000
+    );
     return NextResponse.json(workshops);
   } catch (error) {
     return NextResponse.json({ message: "Error fetching workshops" }, { status: 500 });

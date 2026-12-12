@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 import { getQrFriendlyError } from "@/lib/qr-errors";
 
 export async function POST(
@@ -62,48 +63,32 @@ export async function POST(
       );
     }
 
-    const whereClause = type === "workshop" 
-      ? { userId_workshopId: { userId, workshopId: id } }
-      : { userId_eventId: { userId, eventId: id } };
-
-    const existing = await prisma.attendance.findUnique({
-      where: whereClause as any,
-    });
-
-    if (existing) {
-      return NextResponse.json(
-        { message: "Your attendance is already marked", alreadyMarked: true },
-        { status: 200 }
-      );
-    }
-
-    const attendance = await prisma.attendance.create({
-      data: {
-        userId,
-        eventId: type === "event" ? id : null,
-        workshopId: type === "workshop" ? id : null,
-        verifiedById: item.organizedById,
-      },
-    });
-
-    // Also update registration status to ATTENDED
-    if (type === "workshop") {
-      await prisma.registration.updateMany({
-        where: { userId, workshopId: id },
+    const [attendance] = await prisma.$transaction([
+      prisma.attendance.create({
+        data: {
+          userId,
+          eventId: type === "event" ? id : null,
+          workshopId: type === "workshop" ? id : null,
+          verifiedById: item.organizedById,
+        },
+      }),
+      prisma.registration.updateMany({
+        where: type === "workshop" ? { userId, workshopId: id } : { userId, eventId: id },
         data: { status: "ATTENDED" },
-      });
-    } else {
-      await prisma.registration.updateMany({
-        where: { userId, eventId: id },
-        data: { status: "ATTENDED" },
-      });
-    }
+      }),
+    ]);
 
     return NextResponse.json(
       { success: true, attendance, eventTitle: item.title },
       { status: 201 }
     );
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return NextResponse.json(
+        { message: "Your attendance is already marked", alreadyMarked: true },
+        { status: 200 }
+      );
+    }
     console.error("Attendance Error:", error);
     const friendlyError = getQrFriendlyError(error);
     if (friendlyError) {

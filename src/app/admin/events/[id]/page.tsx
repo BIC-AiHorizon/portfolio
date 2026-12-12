@@ -41,10 +41,10 @@ export default async function AdminEventDetailPage({
               },
             }
           : undefined,
-        include: { user: true },
+        include: { user: { select: { id: true, name: true, email: true } } },
         orderBy: { createdAt: "desc" },
       },
-      attendances: { include: { user: true } },
+      attendances: { select: { userId: true, timestamp: true } },
       media: true,
     },
   });
@@ -61,6 +61,7 @@ export default async function AdminEventDetailPage({
     BOTH: "Everyone",
     COLLEGE_ONLY: "College Only",
     PUBLIC_ONLY: "General Public",
+    MEMBERS_ONLY: "Members Only",
   };
   const regTypeLabels: Record<string, string> = {
     BUTTON: "Single Button",
@@ -69,7 +70,7 @@ export default async function AdminEventDetailPage({
 
   return (
     <div className={styles.page}>
-      <RealtimeRefresher intervalMs={3000} />
+      <RealtimeRefresher intervalMs={5000} />
       <header className={styles.header}>
         <div className={styles.headerTop}>
           <div className={styles.headerTitle}>

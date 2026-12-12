@@ -41,10 +41,10 @@ export default async function AdminWorkshopDetailPage({
               },
             }
           : undefined,
-        include: { user: true },
+        include: { user: { select: { id: true, name: true, email: true } } },
         orderBy: { createdAt: "desc" },
       },
-      attendances: { include: { user: true } },
+      attendances: { select: { userId: true, timestamp: true } },
       media: true,
     },
   });
@@ -61,7 +61,7 @@ export default async function AdminWorkshopDetailPage({
 
   return (
     <div className={styles.page}>
-      <RealtimeRefresher intervalMs={3000} />
+      <RealtimeRefresher intervalMs={5000} />
       <header className={styles.header}>
         <div className={styles.headerTop}>
           <div className={styles.headerTitle}>

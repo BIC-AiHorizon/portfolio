@@ -1,4 +1,4 @@
-import prisma from "@/lib/prisma";
+import { getWorkshopsList } from "@/lib/data";
 import Link from "next/link";
 import styles from "./Workshops.module.css";
 import { CalendarIcon } from "@/components/icons";
@@ -19,22 +19,33 @@ const STATUS_LABEL: Record<string, string> = {
   COMPLETED: "Completed",
 };
 
-export default async function WorkshopsPage() {
-  const workshops = await prisma.workshop.findMany({
-    orderBy: { startDate: "desc" },
-    select: {
-      id: true,
-      title: true,
-      startDate: true,
-      endDate: true,
-      startTime: true,
-      endTime: true,
-      status: true,
-      eventType: true,
-      schedule: true,
-      speakers: true,
-    }
+type WorkshopListItem = Awaited<ReturnType<typeof getWorkshopsList>>[number];
+
+function getWorkshopDateLabel(workshop: WorkshopListItem) {
+  const start = workshop.startDate || workshop.schedule;
+  if (!start) return "Date TBD";
+
+  const startLabel = new Date(start).toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
   });
+
+  if (workshop.eventType !== "MULTIPLE_DAY" || !workshop.endDate) {
+    return startLabel;
+  }
+
+  const endLabel = new Date(workshop.endDate).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+
+  return `${new Date(start).toLocaleDateString("en-US", { month: "short", day: "numeric" })} - ${endLabel}`;
+}
+
+export default async function WorkshopsPage() {
+  const workshops = await getWorkshopsList();
 
   return (
     <div className={styles.page}>
@@ -69,24 +80,15 @@ export default async function WorkshopsPage() {
               </div>
               <h2 className={styles.cardTitle}>{workshop.title}</h2>
               <div className={styles.schedule}>
-                <CalendarIcon className="w-4 h-4" />
-                {workshop.eventType === "ONE_DAY" ? (
-                  <span>
-                    {new Date(workshop.startDate || workshop.schedule!).toLocaleDateString('en-US', { month: "long", day: "numeric", year: "numeric" })}
-                  </span>
-                ) : (
-                  <span>
-                    {new Date(workshop.startDate!).toLocaleDateString('en-US', { month: "short", day: "numeric" })}
-                    {" - "}
-                    {new Date(workshop.endDate!).toLocaleDateString('en-US', { month: "short", day: "numeric", year: "numeric" })}
-                  </span>
-                )}
+                <span className={styles.scheduleItem}>
+                  <CalendarIcon />
+                  <span>{getWorkshopDateLabel(workshop)}</span>
+                </span>
                 {workshop.startTime && (
-                  <>
-                    {" · "}
-                    <svg className="w-4 h-4 inline-block mr-1 opacity-70" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                    {workshop.startTime} - {workshop.endTime}
-                  </>
+                  <span className={styles.scheduleItem}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    <span>{workshop.startTime} - {workshop.endTime}</span>
+                  </span>
                 )}
               </div>
               {workshop.speakers && (
