@@ -104,6 +104,7 @@ export default function RootLayout({
                     <h4>Explore</h4>
                     <Link href="/events">Events</Link>
                     <Link href="/workshops">Workshops</Link>
+                    <Link href="/esports">Esports</Link>
                     <Link href="/awards">Awards</Link>
                     <Link href="/about">About</Link>
                   </div>

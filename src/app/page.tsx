@@ -1,6 +1,7 @@
 import { getHomeTimeline } from "@/lib/data";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { HeroActions, JoinCTA } from "@/components/home/HomeActions";
+import { EventModal } from "@/components/home/EventModal";
 import styles from "./Home.module.css";
 import { CalendarIcon, ClockIcon, UserIcon } from "@/components/icons";
 import Link from "next/link";
@@ -62,6 +63,8 @@ export default async function Home() {
           name: 'Biratnagar, Nepal',
         },
       }} />
+      <EventModal />
+
       {/* ─── Hero Section ─── */}
       <section className={styles.hero}>
         <div className={styles.heroContent}>
