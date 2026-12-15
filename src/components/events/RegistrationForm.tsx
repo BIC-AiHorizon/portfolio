@@ -18,6 +18,18 @@ interface RegistrationFormProps {
   onCancel?: () => void;
 }
 
+const normalizeOptions = (options: unknown): string[] => {
+  if (Array.isArray(options)) {
+    return options
+      .map((option) => (typeof option === 'string' ? option.trim() : String(option ?? '').trim()))
+      .filter(Boolean);
+  }
+  if (typeof options === 'string') {
+    return options.split(',').map((option) => option.trim()).filter(Boolean);
+  }
+  return [];
+};
+
 export const RegistrationForm = ({ fields, onSubmit, loading, error, initialValues = {}, buttonText = "Submit", onCancel }: RegistrationFormProps) => {
   const [values, setValues] = useState<Record<string, any>>(initialValues);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
@@ -78,7 +90,7 @@ export const RegistrationForm = ({ fields, onSubmit, loading, error, initialValu
               onChange={(e) => handleChange(field.label, e.target.value)}
             >
               <option value="">Select an option</option>
-              {field.options?.map((opt, i) => (
+              {normalizeOptions(field.options).map((opt, i) => (
                 <option key={i} value={opt}>{opt}</option>
               ))}
             </select>

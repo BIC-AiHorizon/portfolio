@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import styles from "@/app/admin/events/new/EventForm.module.css";
 import { LinksInput } from "@/components/admin/LinksInput";
+import { OptionsInput } from "@/components/admin/OptionsInput";
 
 export interface EventEditFormData {
   title: string;
@@ -319,12 +320,9 @@ export function EventEditForm({
                   {field.type === 'select' && (
                     <div style={{ marginTop: '0.75rem' }}>
                       <label style={{ fontSize: '0.75rem', marginBottom: '0.25rem', display: 'block', fontWeight: 'bold', color: 'var(--text-muted)' }}>Options (comma separated)</label>
-                      <input 
-                        type="text" 
-                        className="form-input" 
-                        value={field.options?.join(', ') || ""} 
-                        onChange={(e) => updateFormField(idx, 'options', e.target.value.split(',').map(s => s.trim()).filter(Boolean))} 
-                        placeholder="Option 1, Option 2, Option 3" 
+                      <OptionsInput
+                        value={field.options || []}
+                        onChange={(options) => updateFormField(idx, 'options', options)}
                       />
                     </div>
                   )}

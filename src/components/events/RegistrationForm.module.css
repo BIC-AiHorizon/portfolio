@@ -43,6 +43,12 @@
   box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
 }
 
+/* Keep the native dropdown list readable in the dark form on all platforms. */
+select.input option {
+  background-color: #0f1420;
+  color: white;
+}
+
 .checkbox {
   width: 1.25rem;
   height: 1.25rem;
