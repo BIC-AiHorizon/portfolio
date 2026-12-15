@@ -140,30 +140,79 @@
 }
 
 /* Sidebar */
-.sidebar { position: sticky; top: 90px; }
+.sidebar {
+  position: sticky;
+  top: 90px;
+  min-width: 0;
+}
 
 .sideCard {
-  padding: 2rem;
+  position: relative;
+  isolation: isolate;
+  padding: 1.75rem;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  gap: 1.25rem;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(249, 115, 22, 0.09), transparent 42%),
+    linear-gradient(180deg, rgba(28, 25, 23, 0.9), rgba(18, 16, 15, 0.94));
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 20px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.sideCard::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(249, 115, 22, 0.55), transparent);
+  pointer-events: none;
+}
+
+.sideHeader {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding-bottom: 1.125rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.sideIcon {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: var(--primary-light);
+  background: rgba(249, 115, 22, 0.1);
+  border: 1px solid rgba(249, 115, 22, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.sideHeaderText {
+  min-width: 0;
 }
 
 .sideCard h3 {
-  font-size: 1.125rem;
-  font-weight: 700;
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
   color: var(--text-main);
-  text-align: center;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--border);
+  text-align: left;
+  padding: 0;
+  border: 0;
 }
 
-.sideNote {
-  text-align: center;
+.sideHeader p {
+  margin-top: 0.2rem;
   font-size: 0.8125rem;
+  line-height: 1.45;
   color: var(--text-muted);
 }
 
@@ -202,7 +251,7 @@
 
 @media (max-width: 900px) {
   .content { grid-template-columns: 1fr; gap: 2rem; }
-  .sidebar { position: static; order: -1; }
+  .sidebar { position: static; order: -1; width: 100%; max-width: 520px; margin: 0 auto; }
   .heroBanner { margin-bottom: 2.5rem; padding: 3rem 1.5rem; }
 }
 
@@ -212,6 +261,10 @@
   .metaDivider { display: none; }
   .sectionTitle { font-size: 1rem; }
   .description { font-size: 1rem; }
+  .sideCard { padding: 1.25rem; border-radius: 16px; gap: 1rem; }
+  .sideHeader { gap: 0.75rem; padding-bottom: 1rem; }
+  .sideIcon { width: 40px; height: 40px; border-radius: 11px; }
+  .sideCard h3 { font-size: 1.125rem; }
 }
 
 /* ── QR Code ─────────────────────────────────────── */

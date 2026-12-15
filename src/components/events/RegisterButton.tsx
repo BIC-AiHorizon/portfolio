@@ -88,8 +88,7 @@ export const RegisterButton = ({
 
         {registrationType === "FORM" && registrationStatus !== "ATTENDED" && (
           <button 
-            className="btn-secondary" 
-            style={{ marginTop: '1rem', width: '100%' }}
+            className={styles.editButton} 
             onClick={() => setIsEditing(true)}
           >
             Edit Form Responses
@@ -143,7 +142,7 @@ export const RegisterButton = ({
   return (
     <div className={styles.container}>
       {error && <p className={styles.error}>{error}</p>}
-      <button className={`btn-primary ${styles.button}`} onClick={() => handleRegister({})} disabled={loading}>
+      <button className={styles.button} onClick={() => handleRegister({})} disabled={loading}>
         {loading ? "Registering…" : "Register Now"}
       </button>
     </div>

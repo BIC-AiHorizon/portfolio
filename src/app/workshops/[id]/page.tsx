@@ -172,8 +172,36 @@ export default async function WorkshopDetailPage({ params }: { params: Promise<{
 
         <aside className={styles.sidebar}>
           {canShowSidebar && (
-            <div className={`${styles.sideCard} glass-card`}>
-              <h3>{isOngoing ? "Attendance" : "Enroll"}</h3>
+            <div className={styles.sideCard}>
+              <div className={styles.sideHeader}>
+                <span className={styles.sideIcon} aria-hidden="true">
+                  {isOngoing ? (
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="3" y="3" width="18" height="18" rx="3" />
+                      <path d="M8 12l2.5 2.5L16 9" />
+                    </svg>
+                  ) : (
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                      <circle cx="9" cy="7" r="4" />
+                      <line x1="19" y1="8" x2="19" y2="14" />
+                      <line x1="16" y1="11" x2="22" y2="11" />
+                    </svg>
+                  )}
+                </span>
+                <div className={styles.sideHeaderText}>
+                  <h3>{isOngoing ? "Attendance" : "Enroll"}</h3>
+                  <p>
+                    {isOngoing
+                      ? "Mark your attendance below."
+                      : isRegistered
+                        ? "You're enrolled in this workshop."
+                        : workshop.status === "COMPLETED"
+                          ? "This workshop has concluded."
+                          : "Fill in your details to secure your spot."}
+                  </p>
+                </div>
+              </div>
               <RegisterButton
                 id={id}
                 type="workshop"
@@ -189,8 +217,6 @@ export default async function WorkshopDetailPage({ params }: { params: Promise<{
                 userRole={user?.role}
                 userQrDataUrl={userQrDataUrl || undefined}
               />
-
-
             </div>
           )}
         </aside>
