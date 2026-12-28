@@ -133,18 +133,18 @@ function CheckIcon() {
 function VotingRules({ settings }: { settings: PublicVotingSettings }) {
   return (
     <ul className={styles.rulesList}>
-      <li className={styles.rulePill}>
+      <li className={styles.ruleItem}>
         <DeviceIcon />
         <span>One vote per device, per team</span>
       </li>
       {settings.wifiLockEnabled && (
-        <li className={styles.rulePill}>
+        <li className={styles.ruleItem}>
           <WifiIcon />
           <span>Venue Wi-Fi required</span>
         </li>
       )}
       {settings.locationLockEnabled && (
-        <li className={styles.rulePill}>
+        <li className={styles.ruleItem}>
           <LocationPinIcon />
           <span>
             Within {describeRadius(settings.venueRadiusMeters)}
@@ -153,7 +153,7 @@ function VotingRules({ settings }: { settings: PublicVotingSettings }) {
         </li>
       )}
       {!settings.wifiLockEnabled && !settings.locationLockEnabled && (
-        <li className={styles.rulePill}>
+        <li className={styles.ruleItem}>
           <CheckIcon />
           <span>Open to everyone</span>
         </li>
@@ -632,21 +632,22 @@ export function VotingExperience({
           you most. Every device gets one vote per team.
         </p>
 
-        <div className={styles.heroStats}>
-          <span className={`${styles.statusBadge} ${settings.isOpen ? styles.statusOpen : styles.statusClosed}`}>
+        <div className={styles.heroMeta}>
+          <span className={`${styles.statusText} ${settings.isOpen ? styles.statusOpen : styles.statusClosed}`}>
             <span className={styles.statusDot} />
             {settings.isOpen ? "Voting is open" : "Voting is closed"}
           </span>
-          <span className={styles.statPill}>
+          <span className={styles.statItem}>
             <strong>{teams.length}</strong> {teams.length === 1 ? "team" : "teams"}
           </span>
-          <span className={styles.statPill}>
+          <span className={styles.statItem}>
             <strong>{totalVotes}</strong> {totalVotes === 1 ? "vote" : "votes"} cast
           </span>
         </div>
       </section>
 
       <section className={styles.rulesBar} aria-label="Voting rules">
+        <span className={styles.rulesBarLabel}>Voting rules</span>
         <VotingRules settings={settings} />
       </section>
 

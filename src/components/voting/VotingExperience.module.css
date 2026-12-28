@@ -90,97 +90,94 @@
   line-height: 1.75;
 }
 
-.heroStats {
+.heroMeta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.45rem 1.75rem;
   margin-top: 2rem;
 }
 
-.statusBadge {
+.statusText {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.55rem 0.9rem;
-  border-radius: var(--radius-full);
-  border: 1px solid transparent;
   font-size: 0.8125rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .statusOpen {
-  background: var(--success-bg);
-  border-color: var(--success-border);
   color: var(--success);
 }
 
 .statusClosed {
-  background: var(--danger-bg);
-  border-color: var(--danger-border);
   color: var(--danger);
 }
 
 .statusDot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: currentColor;
-  box-shadow: 0 0 10px currentColor;
 }
 
-.statPill {
-  padding: 0.55rem 0.9rem;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.035);
-  color: var(--text-sub);
+.statItem {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  color: var(--text-muted);
   font-size: 0.8125rem;
 }
 
-.statPill strong {
+.statItem strong {
   color: var(--text-main);
-  font-weight: 800;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 /* ─── Rules ───────────────────────────────────────────────────── */
 .rulesBar {
   display: flex;
-  padding: 0.9rem 1rem;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  padding: 0.85rem 0;
   margin-bottom: 2rem;
-  border-radius: 18px;
-  border: 1px solid var(--border);
-  background: rgba(28, 25, 23, 0.55);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.rulesBarLabel {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .rulesList {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.6rem;
+  gap: 0.35rem 1.5rem;
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.rulePill {
+.ruleItem {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.45rem 0.75rem;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.035);
+  gap: 0.4rem;
   color: var(--text-sub);
   font-size: 0.8125rem;
-  font-weight: 600;
 }
 
-.rulePill svg {
-  width: 15px;
-  height: 15px;
+.ruleItem svg {
+  width: 14px;
+  height: 14px;
   flex-shrink: 0;
-  color: var(--primary-light);
+  color: var(--text-muted);
 }
 
 .closedBanner {
@@ -833,8 +830,10 @@
   }
 
   .rulesBar {
-    padding: 0.85rem;
-    border-radius: 16px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.6rem;
+    padding: 0.9rem 0;
   }
 
   .teamPage {
@@ -895,13 +894,12 @@
     padding: 1.85rem 1.25rem 1.65rem;
   }
 
-  .heroStats {
-    gap: 0.5rem;
+  .heroMeta {
+    gap: 0.4rem 1.25rem;
   }
 
-  .rulePill {
-    padding: 0.4rem 0.6rem;
-    font-size: 0.75rem;
+  .ruleItem {
+    font-size: 0.78rem;
   }
 
   .cardFooter {
