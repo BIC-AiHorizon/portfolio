@@ -27,7 +27,7 @@ export default async function AdminDashboard() {
       <div className={styles.header}>
         <div>
           <h1 className={styles.title}>Admin Dashboard</h1>
-          <p className={styles.subtitle}>Manage events, workshops, and users</p>
+          <p className={styles.subtitle}>Manage events, workshops, users, and hackathon voting</p>
         </div>
       </div>
 
@@ -55,6 +55,7 @@ export default async function AdminDashboard() {
           Create Workshop
         </Link>
         <Link href="/admin/users" className="btn-secondary">Manage Users</Link>
+        <Link href="/admin/voting" className="btn-secondary">Hackathon Voting</Link>
       </div>
 
       <div className={styles.mgmtSection}>
@@ -64,6 +65,7 @@ export default async function AdminDashboard() {
             { href: "/admin/events", label: "Events", desc: "Create, edit, and manage all events" },
             { href: "/admin/workshops", label: "Workshops", desc: "Manage workshop schedules and enrollments" },
             { href: "/admin/users", label: "Users", desc: "View and manage user roles and accounts" },
+            { href: "/admin/voting", label: "Hackathon Voting", desc: "Add teams, share QR codes, and lock voting by Wi-Fi and location" },
           ].map((link) => (
             <Link key={link.href} href={link.href} className={`${styles.mgmtCard} glass-card`}>
               <div>

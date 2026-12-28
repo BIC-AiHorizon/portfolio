@@ -19,6 +19,7 @@ The student AI community platform for Biratnagar International College — event
   - [Making a schema change](#making-a-schema-change)
   - [Why not `prisma migrate`?](#why-not-prisma-migrate)
 - [Promoting Yourself to Admin](#promoting-yourself-to-admin)
+- [Hackathon Voting](#hackathon-voting)
 - [Common Commands](#common-commands)
 - [Project Structure](#project-structure)
 - [Deploying to Cloudflare](#deploying-to-cloudflare)
@@ -201,6 +202,24 @@ Roles are `PUBLIC` → `MEMBER` → `ADMIN`, checked as `(session.user as any).r
 
 ---
 
+## Hackathon Voting
+
+A public voting portal for hackathon projects, managed from the admin panel.
+
+- **Public portal:** `/vote` lists every team with its solution and live vote count. Each team has a detail page at `/vote/[teamId]`, which is what the team's auto-generated QR code points to.
+- **Admin:** `/admin/voting` (requires an `ADMIN` session) lets you add, edit, and delete teams, view vote counts, download printable QR codes, and configure voting locks.
+
+How the locks work:
+
+- **One vote per device, per team:** the voter gets an HttpOnly device cookie; its SHA-256 hash is stored on the vote with a unique constraint on `(teamId, deviceHash)`. A device can still vote for multiple different teams. Clearing cookies or using private browsing creates a new device identity, so this deters casual duplicate voting rather than stopping a determined user.
+- **Wi-Fi SSID lock:** websites cannot read the connected Wi-Fi network name in a browser. Voters type the SSID they are connected to, and the server checks it (case-insensitively) against the admin allowlist. Pair it with the location lock for stronger on-site control.
+- **Location lock:** the browser's geolocation is checked server-side against the venue coordinates and radius using Haversine distance. Only the computed distance and reported accuracy are stored, never raw voter coordinates.
+- **Voting open/closed:** admins can close voting entirely at any time.
+
+When both locks are enabled, votes must satisfy both.
+
+---
+
 ## Common Commands
 
 | Command | What it does |
@@ -228,7 +247,8 @@ src/
     page.tsx               Landing page
     events/ workshops/     Public listings + detail pages
     dashboard/             Attendee view: registrations, QR codes, attendance
-    admin/                 Admin panel (events, workshops, users, QR scanning)
+    admin/                 Admin panel (events, workshops, users, voting, QR scanning)
+    vote/                  Public hackathon voting portal + team pages
     attendance/            Public QR check-in flow
     register/              Public registration flow
     login/                 Google sign-in

@@ -11,6 +11,7 @@ const navLinks = [
   { href: "/workshops", label: "Workshops" },
   { href: "/esports", label: "Esports" },
   { href: "/awards", label: "Awards" },
+  { href: "/vote", label: "Vote" },
   { href: "/about", label: "About" },
 ];
 

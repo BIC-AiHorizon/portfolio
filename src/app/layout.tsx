@@ -106,6 +106,7 @@ export default function RootLayout({
                     <Link href="/workshops">Workshops</Link>
                     <Link href="/esports">Esports</Link>
                     <Link href="/awards">Awards</Link>
+                    <Link href="/vote">Vote</Link>
                     <Link href="/about">About</Link>
                   </div>
                   <div className="footer-col">

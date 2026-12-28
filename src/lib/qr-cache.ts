@@ -16,3 +16,20 @@ export const getQrDataUrl = (content: string, width: number) =>
       }),
     10 * 60_000
   );
+
+/**
+ * Standard dark-on-light QR for printing and scanning from another phone.
+ * Used for hackathon team voting posters.
+ */
+export const getVotingQrDataUrl = (content: string, width = 360) =>
+  cachedQuery(
+    `voting-qr:${width}:${content}`,
+    () =>
+      QRCode.toDataURL(content, {
+        width,
+        margin: 2,
+        errorCorrectionLevel: "M",
+        color: { dark: "#0c0a09", light: "#ffffff" },
+      }),
+    10 * 60_000
+  );

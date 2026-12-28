@@ -206,3 +206,47 @@ model Media {
   @@index([workshopId])
   @@index([createdAt])
 }
+
+// ─── Hackathon public voting ──────────────────────────────────
+
+model Team {
+  id        String   @id @default(uuid())
+  name      String
+  solution  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  votes Vote[]
+
+  @@index([createdAt])
+}
+
+model Vote {
+  id             String   @id @default(uuid())
+  team           Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  teamId         String
+  deviceHash     String   // SHA-256 of the HttpOnly device cookie token
+  wifiSsid       String?  // SSID declared/verified at vote time
+  distanceMeters Float?   // Distance from the venue at vote time
+  accuracyMeters Float?   // Browser-reported geolocation accuracy
+  createdAt      DateTime @default(now())
+
+  // One vote per device for each team.
+  @@unique([teamId, deviceHash])
+  @@index([teamId, createdAt])
+  @@index([deviceHash])
+  @@index([createdAt])
+}
+
+model VotingSettings {
+  id                  String   @id @default("default")
+  isOpen              Boolean  @default(true)
+  wifiLockEnabled     Boolean  @default(false)
+  allowedSsids        Json?    // Array of allowed Wi-Fi network names
+  locationLockEnabled Boolean  @default(false)
+  venueLabel          String?
+  venueLatitude       Float?
+  venueLongitude      Float?
+  venueRadiusMeters   Int      @default(100)
+  updatedAt           DateTime @updatedAt
+}
