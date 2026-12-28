@@ -2,7 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { parseSsidsText } from "@/lib/voting";
+import {
+  isIpAllowed,
+  normalizeAllowedIpEntry,
+  parseAllowedIpsText,
+} from "@/lib/voting";
 import styles from "./VotingAdminClient.module.css";
 
 export type AdminTeam = {
@@ -17,8 +21,8 @@ export type AdminTeam = {
 
 export type AdminVotingSettings = {
   isOpen: boolean;
-  wifiLockEnabled: boolean;
-  allowedSsidsText: string;
+  networkLockEnabled: boolean;
+  allowedIpsText: string;
   locationLockEnabled: boolean;
   venueLabel: string;
   venueLatitude: string;
@@ -106,9 +110,11 @@ function slugify(value: string) {
 export function VotingAdminClient({
   initialSettings,
   teams,
+  detectedIp,
 }: {
   initialSettings: AdminVotingSettings;
   teams: AdminTeam[];
+  detectedIp: string | null;
 }) {
   const router = useRouter();
 
@@ -329,6 +335,18 @@ export function VotingAdminClient({
     );
   };
 
+  const handleAddDetectedIp = () => {
+    if (!detectedIp) return;
+    const entries = parseAllowedIpsText(settings.allowedIpsText);
+    if (isIpAllowed(detectedIp, entries)) {
+      setSettingsSuccess(`${detectedIp} is already in the allowed list.`);
+      return;
+    }
+    updateSetting("allowedIpsText", [...entries, detectedIp].join("\n"));
+    setLocationMessage(null);
+    setSettingsSuccess(`${detectedIp} added. Save voting settings to apply it.`);
+  };
+
   const handleSaveSettings = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (savingSettings) return;
@@ -337,15 +355,31 @@ export function VotingAdminClient({
     setSettingsSuccess("");
     setLocationMessage(null);
 
-    const allowedSsids = parseSsidsText(settings.allowedSsidsText);
+    const rawIpEntries = settings.allowedIpsText
+      .split(/[\s,]+/)
+      .map((entry) => entry.trim())
+      .filter(Boolean);
+    const invalidIpEntry = rawIpEntries.find(
+      (entry) => normalizeAllowedIpEntry(entry) === null
+    );
+    if (invalidIpEntry) {
+      setSettingsError(
+        `"${invalidIpEntry}" is not a valid IP address or CIDR range (for example 203.0.113.10 or 203.0.113.0/24).`
+      );
+      return;
+    }
+
+    const allowedIps = parseAllowedIpsText(settings.allowedIpsText);
     const latText = settings.venueLatitude.trim();
     const lngText = settings.venueLongitude.trim();
     const latitude = latText === "" ? null : Number(latText);
     const longitude = lngText === "" ? null : Number(lngText);
     const radius = Number(settings.venueRadiusMeters);
 
-    if (settings.wifiLockEnabled && allowedSsids.length === 0) {
-      setSettingsError("Add at least one allowed Wi-Fi network name, or turn off the Wi-Fi lock.");
+    if (settings.networkLockEnabled && allowedIps.length === 0) {
+      setSettingsError(
+        "Add at least one allowed public IP or CIDR range, or turn off the network lock."
+      );
       return;
     }
 
@@ -380,8 +414,8 @@ export function VotingAdminClient({
     try {
       const payload = {
         isOpen: settings.isOpen,
-        wifiLockEnabled: settings.wifiLockEnabled,
-        allowedSsids,
+        networkLockEnabled: settings.networkLockEnabled,
+        allowedIps,
         locationLockEnabled: settings.locationLockEnabled,
         venueLabel: settings.venueLabel.trim() || null,
         venueLatitude: latitude,
@@ -401,7 +435,7 @@ export function VotingAdminClient({
 
       setSettings((previous) => ({
         ...previous,
-        allowedSsidsText: allowedSsids.join("\n"),
+        allowedIpsText: allowedIps.join("\n"),
         venueLabel: previous.venueLabel.trim(),
         venueLatitude: latitude === null ? "" : String(latitude),
         venueLongitude: longitude === null ? "" : String(longitude),
@@ -417,6 +451,11 @@ export function VotingAdminClient({
       setSavingSettings(false);
     }
   };
+
+  const allowedIpEntries = parseAllowedIpsText(settings.allowedIpsText);
+  const detectedIpAllowed = detectedIp
+    ? isIpAllowed(detectedIp, allowedIpEntries)
+    : false;
 
   return (
     <>
@@ -565,46 +604,62 @@ export function VotingAdminClient({
                 <div>
                   <p className={styles.settingTitle}>
                     <WifiIcon />
-                    Wi-Fi SSID lock
+                    Venue network lock
                   </p>
                   <p className={styles.settingDesc}>
-                    Only allow votes from the venue Wi-Fi network(s).
+                    Only allow votes from the venue&apos;s public internet connection (IP).
                   </p>
                 </div>
                 <Toggle
-                  checked={settings.wifiLockEnabled}
-                  onChange={(next) => updateSetting("wifiLockEnabled", next)}
-                  label="Wi-Fi SSID lock"
+                  checked={settings.networkLockEnabled}
+                  onChange={(next) => updateSetting("networkLockEnabled", next)}
+                  label="Venue network lock"
                 />
               </div>
 
-              {settings.wifiLockEnabled && (
+              {settings.networkLockEnabled && (
                 <div className={styles.subFields}>
                   <div className={styles.field}>
-                    <label htmlFor="allowed-ssids">Allowed Wi-Fi network names (SSIDs)</label>
+                    <label htmlFor="allowed-ips">Allowed public IPs or CIDR ranges</label>
                     <textarea
-                      id="allowed-ssids"
+                      id="allowed-ips"
                       className="form-input"
                       rows={3}
-                      value={settings.allowedSsidsText}
+                      value={settings.allowedIpsText}
                       onChange={(event) =>
-                        updateSetting("allowedSsidsText", event.target.value)
+                        updateSetting("allowedIpsText", event.target.value)
                       }
-                      placeholder={"BIC-Guest\nBIC-Students"}
+                      placeholder={"203.0.113.10\n203.0.113.0/24"}
                       spellCheck={false}
                     />
                     <p className={styles.helper}>
-                      One network name per line (or comma separated). Matching ignores letter
-                      case.
+                      One IP or CIDR range per line (or comma separated). IPv4 and IPv6 are
+                      supported.
                     </p>
+                  </div>
+
+                  <div className={styles.detectedIp}>
+                    <div className={styles.detectedIpInfo}>
+                      <span className={styles.detectedIpLabel}>Your current IP</span>
+                      <code>{detectedIp ?? "Not available"}</code>
+                    </div>
+                    <button
+                      type="button"
+                      className={styles.locateBtn}
+                      onClick={handleAddDetectedIp}
+                      disabled={!detectedIp || detectedIpAllowed}
+                    >
+                      {detectedIpAllowed ? "Already allowed" : "Add this IP"}
+                    </button>
                   </div>
 
                   <p className={styles.warningNote}>
                     <InfoIcon />
                     <span>
-                      Browser limitation: websites cannot read the connected Wi-Fi name. Voters
-                      type their SSID and the server checks it against this list. Pair it with
-                      the location lock for stronger on-site control.
+                      Checked automatically from each voter&apos;s connection — voters type
+                      nothing. IPs can change if the venue ISP rotates them, and mobile data
+                      or VPNs won&apos;t match. On localhost this shows a private address; in
+                      production it shows your public IP.
                     </span>
                   </p>
                 </div>

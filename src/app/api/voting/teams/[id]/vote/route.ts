@@ -6,16 +6,15 @@ import { getVotingSettings, sha256Hex } from "@/lib/voting-server";
 import {
   VOTING_DEVICE_COOKIE,
   describeRadius,
+  getClientIpFromHeaders,
   haversineDistanceMeters,
-  isSsidAllowed,
+  isIpAllowed,
   isValidDeviceToken,
-  normalizeSsid,
 } from "@/lib/voting";
 
 const DEVICE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
 const voteSchema = z.object({
-  wifiSsid: z.string().trim().max(64).nullish(),
   latitude: z.number().finite().min(-90).max(90).nullish(),
   longitude: z.number().finite().min(-180).max(180).nullish(),
   accuracy: z.number().finite().min(0).max(10_000_000).nullish(),
@@ -120,43 +119,40 @@ export async function POST(
       );
     }
 
-    let wifiSsid: string | null = null;
-    if (settings.wifiLockEnabled) {
-      if (settings.allowedSsids.length === 0) {
+    if (settings.networkLockEnabled) {
+      if (settings.allowedIps.length === 0) {
         return respond(
           {
-            code: "WIFI_NOT_CONFIGURED",
+            code: "NETWORK_NOT_CONFIGURED",
             message:
-              "Venue Wi-Fi voting is not configured yet. Please contact the event organizer.",
+              "Venue network voting is not configured yet. Please contact the event organizer.",
           },
           403
         );
       }
 
-      const submittedSsid = parsed.data.wifiSsid?.trim() ?? "";
-      if (!normalizeSsid(submittedSsid)) {
+      const clientIp = getClientIpFromHeaders(req.headers);
+      if (!clientIp) {
         return respond(
           {
-            code: "WIFI_REQUIRED",
+            code: "NETWORK_UNKNOWN",
             message:
-              "Connect to the venue Wi-Fi and enter its network name to vote.",
+              "We could not determine your network address. Connect to the venue Wi-Fi and try again.",
           },
           403
         );
       }
 
-      if (!isSsidAllowed(submittedSsid, settings.allowedSsids)) {
+      if (!isIpAllowed(clientIp, settings.allowedIps)) {
         return respond(
           {
-            code: "WIFI_REJECTED",
+            code: "NETWORK_REJECTED",
             message:
-              "That Wi-Fi network is not allowed for voting. Connect to the venue Wi-Fi and check the network name in your device settings.",
+              "Voting is limited to the venue network. Connect to the venue Wi-Fi and try again.",
           },
           403
         );
       }
-
-      wifiSsid = submittedSsid.replace(/\s+/g, " ");
     }
 
     let distanceMeters: number | null = null;
@@ -216,7 +212,6 @@ export async function POST(
         data: {
           teamId: team.id,
           deviceHash,
-          wifiSsid,
           distanceMeters:
             distanceMeters === null ? null : Math.round(distanceMeters * 10) / 10,
           accuracyMeters,

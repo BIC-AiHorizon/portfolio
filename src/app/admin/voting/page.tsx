@@ -4,7 +4,11 @@ import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
-import { getVotingSettings, getPublicBaseUrl } from "@/lib/voting-server";
+import {
+  getVotingSettings,
+  getPublicBaseUrl,
+  getCurrentRequestIp,
+} from "@/lib/voting-server";
 import { getVotingQrDataUrl } from "@/lib/qr-cache";
 import {
   VotingAdminClient,
@@ -26,7 +30,7 @@ export default async function AdminVotingPage() {
     redirect("/");
   }
 
-  const [settings, teams, baseUrl, uniqueDevices] = await Promise.all([
+  const [settings, teams, baseUrl, uniqueDevices, detectedIp] = await Promise.all([
     getVotingSettings(),
     prisma.team.findMany({
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -40,6 +44,7 @@ export default async function AdminVotingPage() {
     }),
     getPublicBaseUrl(),
     prisma.vote.groupBy({ by: ["deviceHash"] }),
+    getCurrentRequestIp(),
   ]);
 
   const adminTeams: AdminTeam[] = await Promise.all(
@@ -59,8 +64,8 @@ export default async function AdminVotingPage() {
 
   const initialSettings: AdminVotingSettings = {
     isOpen: settings.isOpen,
-    wifiLockEnabled: settings.wifiLockEnabled,
-    allowedSsidsText: settings.allowedSsids.join("\n"),
+    networkLockEnabled: settings.networkLockEnabled,
+    allowedIpsText: settings.allowedIps.join("\n"),
     locationLockEnabled: settings.locationLockEnabled,
     venueLabel: settings.venueLabel ?? "",
     venueLatitude:
@@ -130,7 +135,7 @@ export default async function AdminVotingPage() {
         <h1 className={styles.title}>Hackathon Voting</h1>
         <p className={styles.subtitle}>
           Add teams with their name and solution, share each team&apos;s auto-generated
-          QR code, and lock voting to your venue Wi-Fi and location. Each device can
+          QR code, and lock voting to your venue network and location. Each device can
           vote once per team.
         </p>
       </div>
@@ -147,7 +152,11 @@ export default async function AdminVotingPage() {
         ))}
       </div>
 
-      <VotingAdminClient initialSettings={initialSettings} teams={adminTeams} />
+      <VotingAdminClient
+        initialSettings={initialSettings}
+        teams={adminTeams}
+        detectedIp={detectedIp}
+      />
     </div>
   );
 }

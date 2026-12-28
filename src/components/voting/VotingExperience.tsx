@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
-  VOTING_SSID_STORAGE_KEY,
   describeRadius,
   type PublicTeam,
   type PublicVotingSettings,
@@ -137,10 +136,10 @@ function VotingRules({ settings }: { settings: PublicVotingSettings }) {
         <DeviceIcon />
         <span>One vote per device, per team</span>
       </li>
-      {settings.wifiLockEnabled && (
+      {settings.networkLockEnabled && (
         <li className={styles.ruleItem}>
           <WifiIcon />
-          <span>Venue Wi-Fi required</span>
+          <span>Venue network required</span>
         </li>
       )}
       {settings.locationLockEnabled && (
@@ -152,7 +151,7 @@ function VotingRules({ settings }: { settings: PublicVotingSettings }) {
           </span>
         </li>
       )}
-      {!settings.wifiLockEnabled && !settings.locationLockEnabled && (
+      {!settings.networkLockEnabled && !settings.locationLockEnabled && (
         <li className={styles.ruleItem}>
           <CheckIcon />
           <span>Open to everyone</span>
@@ -173,7 +172,6 @@ export function VotingExperience({
   const [totalVotes, setTotalVotes] = useState(initialTotalVotes);
 
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
-  const [wifiSsid, setWifiSsid] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submittingLabel, setSubmittingLabel] = useState("");
@@ -258,15 +256,7 @@ export function VotingExperience({
   }, [selectedTeamId, submitting]);
 
   const openVoteModal = (team: PublicTeam) => {
-    let savedSsid = "";
-    try {
-      savedSsid = window.localStorage.getItem(VOTING_SSID_STORAGE_KEY) ?? "";
-    } catch {
-      savedSsid = "";
-    }
-
     setSelectedTeamId(team.id);
-    setWifiSsid(savedSsid);
     setError("");
     setVoteState("idle");
     setSubmitting(false);
@@ -285,26 +275,14 @@ export function VotingExperience({
     if (!selectedTeam || submitting || !settings.isOpen) return;
 
     setError("");
-    const trimmedSsid = wifiSsid.trim();
-
-    if (settings.wifiLockEnabled && !trimmedSsid) {
-      setError("Enter the name of the venue Wi-Fi network you are connected to.");
-      return;
-    }
-
     setSubmitting(true);
 
     try {
       const payload: {
-        wifiSsid?: string;
         latitude?: number;
         longitude?: number;
         accuracy?: number;
       } = {};
-
-      if (settings.wifiLockEnabled) {
-        payload.wifiSsid = trimmedSsid;
-      }
 
       if (settings.locationLockEnabled) {
         setSubmittingLabel("Checking your location…");
@@ -337,14 +315,6 @@ export function VotingExperience({
           setSettings((previous) => ({ ...previous, isOpen: false }));
         }
         throw new Error(data.message || "We could not record your vote. Please try again.");
-      }
-
-      if (settings.wifiLockEnabled) {
-        try {
-          window.localStorage.setItem(VOTING_SSID_STORAGE_KEY, trimmedSsid);
-        } catch {
-          // Private mode or blocked storage: the SSID is simply not remembered.
-        }
       }
 
       setTeams((previous) =>
@@ -461,30 +431,18 @@ export function VotingExperience({
               You are voting for this team&apos;s solution. This action cannot be undone.
             </p>
 
-            {settings.wifiLockEnabled && (
-              <div className={styles.modalSection}>
-                <label className={styles.modalLabel} htmlFor="voting-ssid">
+            {settings.networkLockEnabled && (
+              <div className={styles.modalLocation}>
+                <span className={styles.modalLocationIcon}>
                   <WifiIcon />
-                  Venue Wi-Fi network name
-                </label>
-                <input
-                  id="voting-ssid"
-                  type="text"
-                  className="form-input"
-                  value={wifiSsid}
-                  onChange={(event) => setWifiSsid(event.target.value)}
-                  placeholder="Exact name from your Wi-Fi settings"
-                  autoComplete="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  maxLength={64}
-                  disabled={submitting}
-                  autoFocus
-                />
-                <p className={styles.modalHint}>
-                  Open Wi-Fi settings on this device, check the connected network name, and
-                  type it here. It must match the venue network.
-                </p>
+                </span>
+                <div>
+                  <p className={styles.modalLocationTitle}>Venue network check</p>
+                  <p className={styles.modalHint}>
+                    Your connection is checked automatically when you vote. Connect to the
+                    venue Wi-Fi if your vote is rejected.
+                  </p>
+                </div>
               </div>
             )}
 
@@ -526,7 +484,7 @@ export function VotingExperience({
                 type="submit"
                 className="btn-primary"
                 disabled={submitting}
-                autoFocus={!settings.wifiLockEnabled}
+                autoFocus
               >
                 {submitting
                   ? submittingLabel || "Casting your vote…"

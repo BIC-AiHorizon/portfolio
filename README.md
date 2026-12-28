@@ -212,11 +212,11 @@ A public voting portal for hackathon projects, managed from the admin panel.
 How the locks work:
 
 - **One vote per device, per team:** the voter gets an HttpOnly device cookie; its SHA-256 hash is stored on the vote with a unique constraint on `(teamId, deviceHash)`. A device can still vote for multiple different teams. Clearing cookies or using private browsing creates a new device identity, so this deters casual duplicate voting rather than stopping a determined user.
-- **Wi-Fi SSID lock:** websites cannot read the connected Wi-Fi network name in a browser. Voters type the SSID they are connected to, and the server checks it (case-insensitively) against the admin allowlist. Pair it with the location lock for stronger on-site control.
+- **Venue network lock (public IP):** the server reads each voter's IP from the hosting proxy's request headers (`cf-connecting-ip`, `true-client-ip`, `x-real-ip`, or `x-forwarded-for`) and checks it automatically against the admin's allowed public IPs or CIDR ranges. Voters type nothing. The admin panel shows the admin's current IP with a one-click "Add this IP" button. This confirms the visitor is on the venue's internet connection rather than the exact Wi-Fi SSID. If the venue ISP rotates its public IP, update the allowlist. Mobile data and VPNs will not match. On localhost, the detected IP is a private/loopback address; use the production domain to detect the real public IP.
 - **Location lock:** the browser's geolocation is checked server-side against the venue coordinates and radius using Haversine distance. Only the computed distance and reported accuracy are stored, never raw voter coordinates.
 - **Voting open/closed:** admins can close voting entirely at any time.
 
-When both locks are enabled, votes must satisfy both.
+When both locks are enabled, votes must satisfy both. The network check trusts proxy IP headers, so deploy behind the platform's normal reverse proxy (Render, Vercel, Cloudflare, etc.) rather than exposing the Node server directly.
 
 ---
 

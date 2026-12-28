@@ -2,12 +2,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { getAdminSession } from "@/lib/admin-auth";
-import { parseAllowedSsids } from "@/lib/voting";
+import { normalizeAllowedIpEntry, parseAllowedIps } from "@/lib/voting";
 
 const settingsSchema = z.object({
   isOpen: z.boolean(),
-  wifiLockEnabled: z.boolean(),
-  allowedSsids: z.array(z.string()).optional().default([]),
+  networkLockEnabled: z.boolean(),
+  allowedIps: z.array(z.string()).optional().default([]),
   locationLockEnabled: z.boolean(),
   venueLabel: z.string().max(120).nullish(),
   venueLatitude: z.number().finite().min(-90).max(90).nullish(),
@@ -42,7 +42,7 @@ export async function PUT(req: Request) {
 
     const {
       isOpen,
-      wifiLockEnabled,
+      networkLockEnabled,
       locationLockEnabled,
       venueLabel,
       venueLatitude,
@@ -50,11 +50,26 @@ export async function PUT(req: Request) {
       venueRadiusMeters,
     } = parsed.data;
 
-    const allowedSsids = parseAllowedSsids(parsed.data.allowedSsids);
-
-    if (wifiLockEnabled && allowedSsids.length === 0) {
+    const invalidIp = parsed.data.allowedIps
+      .map((entry) => entry.trim())
+      .find((entry) => entry && normalizeAllowedIpEntry(entry) === null);
+    if (invalidIp) {
       return NextResponse.json(
-        { message: "Add at least one allowed Wi-Fi network name, or turn off the Wi-Fi lock." },
+        {
+          message: `"${invalidIp}" is not a valid IP address or CIDR range.`,
+        },
+        { status: 400 }
+      );
+    }
+
+    const allowedIps = parseAllowedIps(parsed.data.allowedIps);
+
+    if (networkLockEnabled && allowedIps.length === 0) {
+      return NextResponse.json(
+        {
+          message:
+            "Add at least one allowed public IP or CIDR range, or turn off the network lock.",
+        },
         { status: 400 }
       );
     }
@@ -71,8 +86,8 @@ export async function PUT(req: Request) {
 
     const sharedData = {
       isOpen,
-      wifiLockEnabled,
-      allowedSsids,
+      networkLockEnabled,
+      allowedIps,
       locationLockEnabled,
       venueLabel: venueLabel?.trim() || null,
       venueLatitude: venueLatitude ?? null,

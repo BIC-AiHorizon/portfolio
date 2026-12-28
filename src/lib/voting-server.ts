@@ -3,8 +3,9 @@ import prisma from "./prisma";
 import {
   DEFAULT_VOTING_RADIUS_METERS,
   VOTING_DEVICE_COOKIE,
+  getClientIpFromHeaders,
   isValidDeviceToken,
-  parseAllowedSsids,
+  parseAllowedIps,
   type PublicVotingSettings,
   type PublicVotingState,
 } from "./voting";
@@ -12,8 +13,8 @@ import {
 export type VotingSettingsRecord = {
   id: string;
   isOpen: boolean;
-  wifiLockEnabled: boolean;
-  allowedSsids: string[];
+  networkLockEnabled: boolean;
+  allowedIps: string[];
   locationLockEnabled: boolean;
   venueLabel: string | null;
   venueLatitude: number | null;
@@ -25,8 +26,8 @@ export type VotingSettingsRecord = {
 export const DEFAULT_VOTING_SETTINGS: VotingSettingsRecord = {
   id: "default",
   isOpen: true,
-  wifiLockEnabled: false,
-  allowedSsids: [],
+  networkLockEnabled: false,
+  allowedIps: [],
   locationLockEnabled: false,
   venueLabel: null,
   venueLatitude: null,
@@ -37,13 +38,13 @@ export const DEFAULT_VOTING_SETTINGS: VotingSettingsRecord = {
 
 export async function getVotingSettings(): Promise<VotingSettingsRecord> {
   const row = await prisma.votingSettings.findUnique({ where: { id: "default" } });
-  if (!row) return { ...DEFAULT_VOTING_SETTINGS, allowedSsids: [] };
+  if (!row) return { ...DEFAULT_VOTING_SETTINGS, allowedIps: [] };
 
   return {
     id: row.id,
     isOpen: row.isOpen,
-    wifiLockEnabled: row.wifiLockEnabled,
-    allowedSsids: parseAllowedSsids(row.allowedSsids),
+    networkLockEnabled: row.networkLockEnabled,
+    allowedIps: parseAllowedIps(row.allowedIps),
     locationLockEnabled: row.locationLockEnabled,
     venueLabel: row.venueLabel,
     venueLatitude: row.venueLatitude,
@@ -57,7 +58,7 @@ export async function getVotingSettings(): Promise<VotingSettingsRecord> {
 export function toPublicVotingSettings(settings: VotingSettingsRecord): PublicVotingSettings {
   return {
     isOpen: settings.isOpen,
-    wifiLockEnabled: settings.wifiLockEnabled,
+    networkLockEnabled: settings.networkLockEnabled,
     locationLockEnabled: settings.locationLockEnabled,
     venueLabel: settings.venueLabel,
     venueRadiusMeters: settings.venueRadiusMeters,
@@ -115,6 +116,16 @@ export async function getPublicVotingState(
     })),
     totalVotes: teams.reduce((sum, team) => sum + team._count.votes, 0),
   };
+}
+
+/** IP of the current request as reported by the hosting proxy headers. */
+export async function getCurrentRequestIp(): Promise<string | null> {
+  try {
+    const requestHeaders = await headers();
+    return getClientIpFromHeaders(requestHeaders);
+  } catch {
+    return null;
+  }
 }
 
 /**

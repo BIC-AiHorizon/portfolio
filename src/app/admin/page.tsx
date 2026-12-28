@@ -65,7 +65,7 @@ export default async function AdminDashboard() {
             { href: "/admin/events", label: "Events", desc: "Create, edit, and manage all events" },
             { href: "/admin/workshops", label: "Workshops", desc: "Manage workshop schedules and enrollments" },
             { href: "/admin/users", label: "Users", desc: "View and manage user roles and accounts" },
-            { href: "/admin/voting", label: "Hackathon Voting", desc: "Add teams, share QR codes, and lock voting by Wi-Fi and location" },
+            { href: "/admin/voting", label: "Hackathon Voting", desc: "Add teams, share QR codes, and lock voting by venue network and location" },
           ].map((link) => (
             <Link key={link.href} href={link.href} className={`${styles.mgmtCard} glass-card`}>
               <div>

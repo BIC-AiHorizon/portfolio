@@ -226,7 +226,6 @@ model Vote {
   team           Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
   teamId         String
   deviceHash     String   // SHA-256 of the HttpOnly device cookie token
-  wifiSsid       String?  // SSID declared/verified at vote time
   distanceMeters Float?   // Distance from the venue at vote time
   accuracyMeters Float?   // Browser-reported geolocation accuracy
   createdAt      DateTime @default(now())
@@ -241,8 +240,8 @@ model Vote {
 model VotingSettings {
   id                  String   @id @default("default")
   isOpen              Boolean  @default(true)
-  wifiLockEnabled     Boolean  @default(false)
-  allowedSsids        Json?    // Array of allowed Wi-Fi network names
+  networkLockEnabled  Boolean  @default(false)
+  allowedIps          Json?    // Array of allowed public IPs / CIDR ranges
   locationLockEnabled Boolean  @default(false)
   venueLabel          String?
   venueLatitude       Float?
