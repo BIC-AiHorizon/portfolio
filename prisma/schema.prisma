@@ -225,15 +225,13 @@ model Vote {
   id             String   @id @default(uuid())
   team           Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
   teamId         String
-  deviceHash     String   // SHA-256 of the HttpOnly device cookie token
+  deviceHash     String   @unique // SHA-256 of the HttpOnly device cookie token
   distanceMeters Float?   // Distance from the venue at vote time
   accuracyMeters Float?   // Browser-reported geolocation accuracy
   createdAt      DateTime @default(now())
 
-  // One vote per device for each team.
-  @@unique([teamId, deviceHash])
+  // One vote per device total. Changing a vote updates this row's teamId.
   @@index([teamId, createdAt])
-  @@index([deviceHash])
   @@index([createdAt])
 }
 

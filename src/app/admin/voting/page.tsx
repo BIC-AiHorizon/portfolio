@@ -135,8 +135,8 @@ export default async function AdminVotingPage() {
         <h1 className={styles.title}>Hackathon Voting</h1>
         <p className={styles.subtitle}>
           Add teams with their name and solution, share each team&apos;s auto-generated
-          QR code, and lock voting to your venue network and location. Each device can
-          vote once per team.
+          QR code, and lock voting to your venue network and location. Each device gets
+          one vote total and can change it later.
         </p>
       </div>
 

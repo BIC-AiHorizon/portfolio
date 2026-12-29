@@ -85,7 +85,7 @@ export async function getRequestDeviceHash(): Promise<string | null> {
 export async function getPublicVotingState(
   deviceHash?: string | null
 ): Promise<PublicVotingState> {
-  const [settings, teams, votes] = await Promise.all([
+  const [settings, teams, vote] = await Promise.all([
     getVotingSettings(),
     prisma.team.findMany({
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -98,11 +98,14 @@ export async function getPublicVotingState(
       },
     }),
     deviceHash
-      ? prisma.vote.findMany({ where: { deviceHash }, select: { teamId: true } })
-      : Promise.resolve([]),
+      ? prisma.vote.findUnique({
+          where: { deviceHash },
+          select: { teamId: true, team: { select: { name: true } } },
+        })
+      : Promise.resolve(null),
   ]);
 
-  const votedTeamIds = new Set(votes.map((vote) => vote.teamId));
+  const votedTeamId = vote?.teamId ?? null;
 
   return {
     settings: toPublicVotingSettings(settings),
@@ -111,10 +114,12 @@ export async function getPublicVotingState(
       name: team.name,
       solution: team.solution,
       voteCount: team._count.votes,
-      hasVoted: votedTeamIds.has(team.id),
+      hasVoted: votedTeamId === team.id,
       createdAt: team.createdAt.toISOString(),
     })),
     totalVotes: teams.reduce((sum, team) => sum + team._count.votes, 0),
+    votedTeamId,
+    votedTeamName: vote?.team.name ?? null,
   };
 }
 

@@ -23,6 +23,8 @@ export type PublicVotingState = {
   settings: PublicVotingSettings;
   teams: PublicTeam[];
   totalVotes: number;
+  votedTeamId: string | null;
+  votedTeamName: string | null;
 };
 
 type ParsedIp = { version: 4 | 6; value: bigint };

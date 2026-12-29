@@ -15,6 +15,8 @@ type VotingExperienceProps = {
   initialSettings: PublicVotingSettings;
   initialTeams: PublicTeam[];
   initialTotalVotes: number;
+  initialVotedTeamId: string | null;
+  initialVotedTeamName: string | null;
 };
 
 type Coordinates = {
@@ -27,6 +29,9 @@ type VoteResponse = {
   success?: boolean;
   voteCount?: number;
   hasVoted?: boolean;
+  changed?: boolean;
+  previousTeamId?: string | null;
+  previousTeamName?: string | null;
   code?: string;
   message?: string;
 };
@@ -129,12 +134,22 @@ function CheckIcon() {
   );
 }
 
+function WarningIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+      <line x1="12" y1="9" x2="12" y2="13" />
+      <line x1="12" y1="17" x2="12.01" y2="17" />
+    </svg>
+  );
+}
+
 function VotingRules({ settings }: { settings: PublicVotingSettings }) {
   return (
     <ul className={styles.rulesList}>
       <li className={styles.ruleItem}>
         <DeviceIcon />
-        <span>One vote per device, per team</span>
+        <span>One vote per device total — changeable</span>
       </li>
       {settings.networkLockEnabled && (
         <li className={styles.ruleItem}>
@@ -166,20 +181,34 @@ export function VotingExperience({
   initialSettings,
   initialTeams,
   initialTotalVotes,
+  initialVotedTeamId,
+  initialVotedTeamName,
 }: VotingExperienceProps) {
   const [settings, setSettings] = useState<PublicVotingSettings>(initialSettings);
   const [teams, setTeams] = useState<PublicTeam[]>(initialTeams);
   const [totalVotes, setTotalVotes] = useState(initialTotalVotes);
+  const [votedTeamId, setVotedTeamId] = useState<string | null>(initialVotedTeamId);
+  const [votedTeamName, setVotedTeamName] = useState<string | null>(initialVotedTeamName);
 
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submittingLabel, setSubmittingLabel] = useState("");
   const [voteState, setVoteState] = useState<"idle" | "success">("idle");
+  const [successInfo, setSuccessInfo] = useState<{
+    changed: boolean;
+    previousTeamName: string | null;
+  } | null>(null);
+  const [projectBasisConfirmed, setProjectBasisConfirmed] = useState(false);
+  const [changeConfirmed, setChangeConfirmed] = useState(false);
 
   const selectedTeam = selectedTeamId
     ? teams.find((team) => team.id === selectedTeamId) ?? null
     : null;
+  const isChangingVote = Boolean(
+    selectedTeam && votedTeamId && votedTeamId !== selectedTeam.id
+  );
+  const previousTeamLabel = votedTeamName ?? "your previous project";
 
   const syncStatus = useCallback(async () => {
     try {
@@ -192,6 +221,8 @@ export function VotingExperience({
       const data = (await res.json()) as PublicVotingState;
       setSettings(data.settings);
       setTotalVotes(data.totalVotes);
+      setVotedTeamId(data.votedTeamId ?? null);
+      setVotedTeamName(data.votedTeamName ?? null);
 
       setTeams((previous) => {
         if (mode === "portal") return data.teams;
@@ -242,6 +273,9 @@ export function VotingExperience({
         setSelectedTeamId(null);
         setError("");
         setVoteState("idle");
+        setSuccessInfo(null);
+        setProjectBasisConfirmed(false);
+        setChangeConfirmed(false);
       }
     };
 
@@ -259,6 +293,9 @@ export function VotingExperience({
     setSelectedTeamId(team.id);
     setError("");
     setVoteState("idle");
+    setSuccessInfo(null);
+    setProjectBasisConfirmed(false);
+    setChangeConfirmed(false);
     setSubmitting(false);
     setSubmittingLabel("");
   };
@@ -268,6 +305,9 @@ export function VotingExperience({
     setSelectedTeamId(null);
     setError("");
     setVoteState("idle");
+    setSuccessInfo(null);
+    setProjectBasisConfirmed(false);
+    setChangeConfirmed(false);
   };
 
   const handleVote = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -279,10 +319,18 @@ export function VotingExperience({
 
     try {
       const payload: {
+        projectBasisConfirmed: boolean;
+        changeVoteConfirmed?: boolean;
         latitude?: number;
         longitude?: number;
         accuracy?: number;
-      } = {};
+      } = {
+        projectBasisConfirmed,
+      };
+
+      if (isChangingVote) {
+        payload.changeVoteConfirmed = changeConfirmed;
+      }
 
       if (settings.locationLockEnabled) {
         setSubmittingLabel("Checking your location…");
@@ -292,7 +340,9 @@ export function VotingExperience({
         payload.accuracy = coordinates.accuracy;
       }
 
-      setSubmittingLabel("Casting your vote…");
+      setSubmittingLabel(
+        isChangingVote ? "Changing your vote…" : "Casting your vote…"
+      );
 
       const res = await fetch(`/api/voting/teams/${selectedTeam.id}/vote`, {
         method: "POST",
@@ -305,11 +355,7 @@ export function VotingExperience({
 
       if (!res.ok) {
         if (data.code === "ALREADY_VOTED") {
-          setTeams((previous) =>
-            previous.map((team) =>
-              team.id === selectedTeam.id ? { ...team, hasVoted: true } : team
-            )
-          );
+          void syncStatus();
         }
         if (data.code === "VOTING_CLOSED") {
           setSettings((previous) => ({ ...previous, isOpen: false }));
@@ -317,21 +363,38 @@ export function VotingExperience({
         throw new Error(data.message || "We could not record your vote. Please try again.");
       }
 
+      const changed = Boolean(data.changed);
+      const previousTeamId = data.previousTeamId ?? null;
+      const previousTeamName = data.previousTeamName ?? votedTeamName;
+
       setTeams((previous) =>
-        previous.map((team) =>
-          team.id === selectedTeam.id
-            ? {
-                ...team,
-                voteCount:
-                  typeof data.voteCount === "number"
-                    ? data.voteCount
-                    : team.voteCount + 1,
-                hasVoted: true,
-              }
-            : team
-        )
+        previous.map((team) => {
+          if (team.id === selectedTeam.id) {
+            return {
+              ...team,
+              voteCount:
+                typeof data.voteCount === "number"
+                  ? data.voteCount
+                  : team.voteCount + 1,
+              hasVoted: true,
+            };
+          }
+          if (changed && team.id === previousTeamId) {
+            return {
+              ...team,
+              voteCount: Math.max(0, team.voteCount - 1),
+              hasVoted: false,
+            };
+          }
+          return team.hasVoted ? { ...team, hasVoted: false } : team;
+        })
       );
-      setTotalVotes((previous) => previous + 1);
+      if (!changed) {
+        setTotalVotes((previous) => previous + 1);
+      }
+      setVotedTeamId(selectedTeam.id);
+      setVotedTeamName(selectedTeam.name);
+      setSuccessInfo({ changed, previousTeamName });
       setVoteState("success");
     } catch (err) {
       setError(
@@ -377,12 +440,22 @@ export function VotingExperience({
               <CheckIcon />
             </div>
             <h2 id="vote-modal-title" className={styles.modalTitle}>
-              Vote recorded!
+              {successInfo?.changed ? "Vote changed!" : "Vote recorded!"}
             </h2>
-            <p className={styles.modalText}>
-              Your vote for <strong>{selectedTeam.name}</strong> has been counted. One vote
-              per device is allowed for each team.
-            </p>
+            {successInfo?.changed ? (
+              <p className={styles.modalText}>
+                Your vote has been moved to <strong>{selectedTeam.name}</strong>. Your
+                previous vote for{" "}
+                <strong>{successInfo.previousTeamName ?? "the previous project"}</strong>{" "}
+                was subtracted.
+              </p>
+            ) : (
+              <p className={styles.modalText}>
+                Your vote for <strong>{selectedTeam.name}</strong> has been counted. Each
+                device gets one vote total, and you can change it later if you change your
+                mind.
+              </p>
+            )}
             <button type="button" className="btn-primary" onClick={closeVoteModal} autoFocus>
               Done
             </button>
@@ -393,11 +466,12 @@ export function VotingExperience({
               <DeviceIcon />
             </div>
             <h2 id="vote-modal-title" className={styles.modalTitle}>
-              Already voted
+              Your current vote
             </h2>
             <p className={styles.modalText}>
-              This device has already voted for <strong>{selectedTeam.name}</strong>. Each
-              device gets one vote per team, but you can still vote for other teams.
+              This device&apos;s single vote is on <strong>{selectedTeam.name}</strong>. To
+              move your vote to another team, close this dialog and choose that team — your
+              vote will be subtracted from here.
             </p>
             <button type="button" className="btn-secondary" onClick={closeVoteModal} autoFocus>
               Close
@@ -423,13 +497,57 @@ export function VotingExperience({
           </div>
         ) : (
           <form className={styles.modalForm} onSubmit={handleVote}>
-            <p className={styles.modalEyebrow}>Cast your vote</p>
+            <p className={styles.modalEyebrow}>
+              {isChangingVote ? "Change your vote" : "Cast your vote"}
+            </p>
             <h2 id="vote-modal-title" className={styles.modalTitle}>
               {selectedTeam.name}
             </h2>
             <p className={styles.modalText}>
-              You are voting for this team&apos;s solution. This action cannot be undone.
+              {isChangingVote ? (
+                <>
+                  Your vote is currently on <strong>{previousTeamLabel}</strong>.
+                  Submitting this form will move your single vote to{" "}
+                  <strong>{selectedTeam.name}</strong>.
+                </>
+              ) : (
+                <>
+                  You are voting for this team&apos;s solution. Each device gets one vote
+                  total, which you can change later.
+                </>
+              )}
             </p>
+
+            {isChangingVote && (
+              <div className={styles.modalChangeWarning} role="note">
+                <div className={styles.modalChangeHeader}>
+                  <WarningIcon />
+                  <p className={styles.modalChangeTitle}>
+                    Warning: changing your vote
+                  </p>
+                </div>
+                <p className={styles.modalChangeText}>
+                  The new project <strong>{selectedTeam.name}</strong> will get your vote,
+                  and your previous vote for <strong>{previousTeamLabel}</strong> will be
+                  subtracted. <strong>{previousTeamLabel}</strong> will lose 1 vote and{" "}
+                  <strong>{selectedTeam.name}</strong> will gain 1 vote.
+                </p>
+                <label className={styles.modalChangeCheck}>
+                  <input
+                    type="checkbox"
+                    checked={changeConfirmed}
+                    onChange={(event) => setChangeConfirmed(event.target.checked)}
+                    disabled={submitting}
+                    required
+                  />
+                  <span>
+                    I understand that changing my vote removes my previous vote from{" "}
+                    <strong>{previousTeamLabel}</strong> and gives it to{" "}
+                    <strong>{selectedTeam.name}</strong>.
+                  </span>
+                </label>
+              </div>
+            )}
 
             {settings.networkLockEnabled && (
               <div className={styles.modalLocation}>
@@ -454,8 +572,9 @@ export function VotingExperience({
                 <div>
                   <p className={styles.modalLocationTitle}>Location check</p>
                   <p className={styles.modalHint}>
-                    When you tap Cast vote, your browser will ask for your location. Voting
-                    is only allowed within {describeRadius(settings.venueRadiusMeters)}
+                    When you tap {isChangingVote ? "Change vote" : "Cast vote"}, your
+                    browser will ask for your location. Voting is only allowed within{" "}
+                    {describeRadius(settings.venueRadiusMeters)}
                     {settings.venueLabel ? ` of ${settings.venueLabel}` : " of the venue"}.
                     Your exact coordinates are not stored.
                   </p>
@@ -465,8 +584,25 @@ export function VotingExperience({
 
             <div className={styles.modalRuleNote}>
               <DeviceIcon />
-              <span>One vote per device for this team.</span>
+              <span>
+                One vote per device total. Changing your vote subtracts it from your
+                previous team.
+              </span>
             </div>
+
+            <label className={styles.modalConfirm}>
+              <input
+                type="checkbox"
+                checked={projectBasisConfirmed}
+                onChange={(event) => setProjectBasisConfirmed(event.target.checked)}
+                disabled={submitting}
+                required
+              />
+              <span>
+                I confirm that I am voting solely on the basis of the project and its
+                merit, and not under any pressure from a pitcher or any other person.
+              </span>
+            </label>
 
             {error && (
               <div className={styles.modalError} role="alert">
@@ -483,12 +619,19 @@ export function VotingExperience({
               <button
                 type="submit"
                 className="btn-primary"
-                disabled={submitting}
+                disabled={
+                  submitting ||
+                  !projectBasisConfirmed ||
+                  (isChangingVote && !changeConfirmed)
+                }
                 autoFocus
               >
                 {submitting
-                  ? submittingLabel || "Casting your vote…"
-                  : "Cast vote"}
+                  ? submittingLabel ||
+                    (isChangingVote ? "Changing your vote…" : "Casting your vote…")
+                  : isChangingVote
+                    ? "Change vote"
+                    : "Cast vote"}
               </button>
               <button
                 type="button"
@@ -549,17 +692,29 @@ export function VotingExperience({
                 {team.hasVoted ? (
                   <span className={styles.votedCallout}>
                     <CheckIcon />
-                    You voted for this team
+                    Your vote is on this team
                   </span>
                 ) : (
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    onClick={() => openVoteModal(team)}
-                    disabled={!settings.isOpen}
-                  >
-                    {settings.isOpen ? "Vote for this team" : "Voting is closed"}
-                  </button>
+                  <>
+                    {votedTeamId && settings.isOpen && (
+                      <p className={styles.changeHint}>
+                        Your current vote is on {votedTeamName ?? "another team"}.
+                        Changing your vote will subtract it from there.
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      onClick={() => openVoteModal(team)}
+                      disabled={!settings.isOpen}
+                    >
+                      {!settings.isOpen
+                        ? "Voting is closed"
+                        : votedTeamId
+                          ? "Change vote"
+                          : "Vote for this team"}
+                    </button>
+                  </>
                 )}
                 <Link href="/vote" className={styles.secondaryLink}>
                   Explore other teams
@@ -586,8 +741,8 @@ export function VotingExperience({
           Public Voting <span>Portal</span>
         </h1>
         <p className={styles.heroLead}>
-          Meet the teams, explore what they built, and vote for the solutions that impress
-          you most. Every device gets one vote per team.
+          Meet the teams, explore what they built, and vote for the solution that impresses
+          you most. Every device gets one vote, and you can change it until voting closes.
         </p>
 
         <div className={styles.heroMeta}>
@@ -601,6 +756,11 @@ export function VotingExperience({
           <span className={styles.statItem}>
             <strong>{totalVotes}</strong> {totalVotes === 1 ? "vote" : "votes"} cast
           </span>
+          {votedTeamName && (
+            <span className={styles.statItem}>
+              Your vote: <strong>{votedTeamName}</strong>
+            </span>
+          )}
         </div>
       </section>
 
@@ -649,7 +809,7 @@ export function VotingExperience({
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true">
                       <polyline points="20 6 9 17 4 12" />
                     </svg>
-                    Voted
+                    Your vote
                   </span>
                 )}
               </div>
@@ -668,15 +828,23 @@ export function VotingExperience({
                   </Link>
                   <button
                     type="button"
-                    className={team.hasVoted ? styles.votedButton : "btn-primary"}
+                    className={
+                      team.hasVoted
+                        ? styles.votedButton
+                        : settings.isOpen && votedTeamId
+                          ? "btn-secondary"
+                          : "btn-primary"
+                    }
                     onClick={() => openVoteModal(team)}
                     disabled={!settings.isOpen || team.hasVoted}
                   >
                     {team.hasVoted
                       ? "Voted"
-                      : settings.isOpen
-                        ? "Vote"
-                        : "Closed"}
+                      : !settings.isOpen
+                        ? "Closed"
+                        : votedTeamId
+                          ? "Change vote"
+                          : "Vote"}
                   </button>
                 </div>
               </div>

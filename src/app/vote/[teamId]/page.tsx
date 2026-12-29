@@ -47,6 +47,8 @@ export default async function TeamVotePage({
       initialSettings={state.settings}
       initialTeams={[team]}
       initialTotalVotes={state.totalVotes}
+      initialVotedTeamId={state.votedTeamId}
+      initialVotedTeamName={state.votedTeamName}
     />
   );
 }

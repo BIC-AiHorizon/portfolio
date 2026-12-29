@@ -514,6 +514,14 @@
   height: 18px;
 }
 
+.changeHint {
+  max-width: 320px;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  line-height: 1.55;
+  text-align: right;
+}
+
 .secondaryLink {
   color: var(--text-sub);
   font-size: 0.8125rem;
@@ -663,12 +671,93 @@
 
 .modalRuleNote {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.5rem;
   margin-top: 1.25rem;
   color: var(--text-muted);
   font-size: 0.8rem;
   font-weight: 600;
+  line-height: 1.5;
+}
+
+.modalRuleNote svg {
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+}
+
+.modalChangeWarning {
+  margin-top: 1.25rem;
+  padding: 1.15rem;
+  border-radius: 14px;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  background: rgba(239, 68, 68, 0.1);
+}
+
+.modalChangeHeader {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: #fca5a5;
+}
+
+.modalChangeHeader svg {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+
+.modalChangeTitle {
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+.modalChangeText {
+  margin-top: 0.55rem;
+  color: #fecaca;
+  font-size: 0.9rem;
+  line-height: 1.65;
+}
+
+.modalChangeText strong,
+.modalChangeCheck strong {
+  color: #fff;
+  font-weight: 700;
+}
+
+.modalChangeCheck,
+.modalConfirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  font-size: 0.84rem;
+  line-height: 1.55;
+  cursor: pointer;
+}
+
+.modalChangeCheck {
+  margin-top: 0.95rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid rgba(239, 68, 68, 0.25);
+  color: #fecaca;
+  font-weight: 500;
+}
+
+.modalConfirm {
+  margin-top: 1.1rem;
+  color: var(--text-sub);
+}
+
+.modalChangeCheck input,
+.modalConfirm input {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-top: 0.1rem;
+  accent-color: var(--primary);
+  cursor: pointer;
 }
 
 .modalError {
@@ -861,6 +950,11 @@
 
   .teamHeroActions > button {
     width: 100%;
+  }
+
+  .changeHint {
+    max-width: none;
+    text-align: left;
   }
 
   .modal {

@@ -781,7 +781,7 @@ export function VotingAdminClient({
 
             <div className={styles.alwaysOn}>
               <DeviceIcon />
-              <span>One vote per device, per team — always enforced.</span>
+              <span>One vote per device total — changing a vote moves it between teams.</span>
             </div>
 
             {settingsError && (

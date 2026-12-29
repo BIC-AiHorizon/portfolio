@@ -15,6 +15,8 @@ import {
 const DEVICE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
 const voteSchema = z.object({
+  projectBasisConfirmed: z.boolean().optional().default(false),
+  changeVoteConfirmed: z.boolean().optional().default(false),
   latitude: z.number().finite().min(-90).max(90).nullish(),
   longitude: z.number().finite().min(-180).max(180).nullish(),
   accuracy: z.number().finite().min(0).max(10_000_000).nullish(),
@@ -86,8 +88,12 @@ export async function POST(
         select: { id: true, name: true },
       }),
       prisma.vote.findUnique({
-        where: { teamId_deviceHash: { teamId, deviceHash } },
-        select: { id: true },
+        where: { deviceHash },
+        select: {
+          id: true,
+          teamId: true,
+          team: { select: { name: true } },
+        },
       }),
     ]);
 
@@ -108,14 +114,39 @@ export async function POST(
       );
     }
 
-    if (existingVote) {
+    if (existingVote?.teamId === team.id) {
       return respond(
         {
           code: "ALREADY_VOTED",
-          message: `This device has already voted for ${team.name}.`,
+          message: `This device's vote is already on ${team.name}.`,
           hasVoted: true,
+          votedTeamId: team.id,
         },
         409
+      );
+    }
+
+    if (!parsed.data.projectBasisConfirmed) {
+      return respond(
+        {
+          code: "PROJECT_BASIS_REQUIRED",
+          message:
+            "Confirm that you are voting solely on the basis of the project and not under pressure from any pitcher or other person.",
+        },
+        400
+      );
+    }
+
+    const isChangingVote = Boolean(existingVote && existingVote.teamId !== team.id);
+    if (isChangingVote && existingVote && !parsed.data.changeVoteConfirmed) {
+      return respond(
+        {
+          code: "CHANGE_CONFIRMATION_REQUIRED",
+          message: `Confirm that changing your vote will remove it from ${existingVote.team.name} and give it to ${team.name}.`,
+          previousTeamId: existingVote.teamId,
+          previousTeamName: existingVote.team.name,
+        },
+        400
       );
     }
 
@@ -207,31 +238,54 @@ export async function POST(
       }
     }
 
-    try {
-      await prisma.vote.create({
+    const voteMetrics = {
+      distanceMeters:
+        distanceMeters === null ? null : Math.round(distanceMeters * 10) / 10,
+      accuracyMeters,
+    };
+
+    let changed = false;
+    let previousTeamId: string | null = null;
+    let previousTeamName: string | null = null;
+
+    if (existingVote) {
+      changed = true;
+      previousTeamId = existingVote.teamId;
+      previousTeamName = existingVote.team.name;
+
+      await prisma.vote.update({
+        where: { id: existingVote.id },
         data: {
           teamId: team.id,
-          deviceHash,
-          distanceMeters:
-            distanceMeters === null ? null : Math.round(distanceMeters * 10) / 10,
-          accuracyMeters,
+          ...voteMetrics,
+          createdAt: new Date(),
         },
       });
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === "P2002"
-      ) {
-        return respond(
-          {
-            code: "ALREADY_VOTED",
-            message: `This device has already voted for ${team.name}.`,
-            hasVoted: true,
+    } else {
+      try {
+        await prisma.vote.create({
+          data: {
+            teamId: team.id,
+            deviceHash,
+            ...voteMetrics,
           },
-          409
-        );
+        });
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === "P2002"
+        ) {
+          return respond(
+            {
+              code: "ALREADY_VOTED",
+              message: "This device already has a vote. Refresh the page and try again.",
+              hasVoted: true,
+            },
+            409
+          );
+        }
+        throw error;
       }
-      throw error;
     }
 
     const voteCount = await prisma.vote.count({ where: { teamId: team.id } });
@@ -242,8 +296,11 @@ export async function POST(
         teamId: team.id,
         voteCount,
         hasVoted: true,
+        changed,
+        previousTeamId,
+        previousTeamName,
       },
-      201
+      changed ? 200 : 201
     );
   } catch (error) {
     console.error("Vote error:", error);
