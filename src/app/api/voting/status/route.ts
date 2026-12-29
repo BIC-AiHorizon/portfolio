@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPublicVotingState, hashDeviceToken } from "@/lib/voting-server";
-import { VOTING_DEVICE_COOKIE, isValidDeviceToken } from "@/lib/voting";
-
-const DEVICE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+import {
+  VOTING_DEVICE_COOKIE,
+  VOTING_DEVICE_COOKIE_MAX_AGE,
+  isValidDeviceToken,
+  shouldUseSecureCookies,
+} from "@/lib/voting";
 
 export async function GET(req: NextRequest) {
   try {
@@ -23,9 +26,9 @@ export async function GET(req: NextRequest) {
         value: token,
         httpOnly: true,
         sameSite: "lax",
-        secure: process.env.NODE_ENV === "production",
+        secure: shouldUseSecureCookies(req.headers, req.nextUrl.protocol),
         path: "/",
-        maxAge: DEVICE_COOKIE_MAX_AGE,
+        maxAge: VOTING_DEVICE_COOKIE_MAX_AGE,
       });
     }
 

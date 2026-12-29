@@ -12,8 +12,6 @@ import {
   isValidDeviceToken,
 } from "@/lib/voting";
 
-const DEVICE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
-
 const voteSchema = z.object({
   projectBasisConfirmed: z.boolean().optional().default(false),
   changeVoteConfirmed: z.boolean().optional().default(false),
@@ -35,25 +33,19 @@ export async function POST(
 ) {
   try {
     const rawToken = req.cookies.get(VOTING_DEVICE_COOKIE)?.value;
-    const token = isValidDeviceToken(rawToken) ? rawToken : crypto.randomUUID();
-    const isNewDevice = token !== rawToken;
-    const deviceHash = await sha256Hex(token);
+    if (!isValidDeviceToken(rawToken)) {
+      return withNoStore(
+        {
+          code: "DEVICE_COOKIE_REQUIRED",
+          message:
+            "Your browser did not send this device's voting cookie. Enable cookies, refresh the page, and try again.",
+        },
+        400
+      );
+    }
+    const deviceHash = await sha256Hex(rawToken);
 
-    const respond = (body: unknown, status = 200) => {
-      const res = withNoStore(body, status);
-      if (isNewDevice) {
-        res.cookies.set({
-          name: VOTING_DEVICE_COOKIE,
-          value: token,
-          httpOnly: true,
-          sameSite: "lax",
-          secure: process.env.NODE_ENV === "production",
-          path: "/",
-          maxAge: DEVICE_COOKIE_MAX_AGE,
-        });
-      }
-      return res;
-    };
+    const respond = (body: unknown, status = 200) => withNoStore(body, status);
 
     let rawBody: unknown = {};
     try {

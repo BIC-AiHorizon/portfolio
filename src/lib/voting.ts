@@ -1,6 +1,26 @@
 export const VOTING_DEVICE_COOKIE = "aihorizon_voting_device";
+export const VOTING_DEVICE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 export const DEFAULT_VOTING_RADIUS_METERS = 100;
 export const MAX_ALLOWED_IPS = 20;
+
+/**
+ * Cookies marked Secure are rejected by browsers on plain HTTP origins (e.g. a
+ * production build served over a venue LAN IP). Only mark the device cookie
+ * Secure when the request actually reached us over HTTPS.
+ */
+export function shouldUseSecureCookies(
+  headers: { get(name: string): string | null },
+  protocol?: string | null
+): boolean {
+  const forwardedProto = headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  if (forwardedProto === "https") return true;
+  if (forwardedProto === "http") return false;
+  return (protocol ?? "").toLowerCase() === "https:";
+}
 
 export type PublicVotingSettings = {
   isOpen: boolean;
