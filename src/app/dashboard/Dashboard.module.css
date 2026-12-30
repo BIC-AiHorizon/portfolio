@@ -174,12 +174,102 @@
   border: 1px solid var(--danger-border);
 }
 
+/* Registration cards */
+.registrationItem {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1rem;
+  padding: 1.15rem 1.35rem;
+}
+
+.registrationHeader {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.registrationHeader .itemInfo {
+  min-width: 0;
+}
+
+.registrationHeader .itemInfo strong,
+.registrationHeader .itemInfo span {
+  overflow-wrap: anywhere;
+}
+
+.registrationActions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.presentBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  background: rgba(34, 197, 94, 0.12);
+  color: #22c55e;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.responseGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 1rem 1.25rem;
+  width: 100%;
+  margin: 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.responseField {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.responseLabel {
+  min-height: 2.8em;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.055em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.responseValue {
+  margin: 0;
+  color: var(--text-main);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 768px) {
   .header { flex-direction: column; align-items: flex-start; gap: 1.5rem; }
   .statsRow { grid-template-columns: 1fr; }
+  .responseGrid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
 }
 
 @media (max-width: 640px) {
   .item { flex-direction: column; align-items: flex-start; padding: 1.5rem; }
   .itemIcon { display: none; }
+  .registrationItem { padding: 1rem 1.1rem; }
+  .registrationHeader { flex-wrap: wrap; align-items: flex-start; }
+  .registrationActions { width: 100%; margin-left: 0; flex-wrap: wrap; }
+  .responseGrid { grid-template-columns: 1fr; gap: 0.85rem; }
+  .responseLabel { min-height: 0; }
 }

@@ -140,9 +140,9 @@ export default async function DashboardPage() {
               const responseEntries = formResponses ? Object.entries(formResponses) : [];
 
               return (
-                <div key={reg.id} className={`${styles.item} glass-card`} style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '0.75rem', padding: '1rem 1.25rem' }}>
+                <div key={reg.id} className={`${styles.item} ${styles.registrationItem} glass-card`}>
                   {/* Header row */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', width: '100%', flexWrap: 'wrap' }}>
+                  <div className={styles.registrationHeader}>
                     <div className={styles.itemIcon}>
                       {reg.event ? (
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
@@ -150,11 +150,14 @@ export default async function DashboardPage() {
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/></svg>
                       )}
                     </div>
-                    <div className={styles.itemInfo} style={{ flex: 1 }}>
+                    <div className={styles.itemInfo}>
                       <strong>{reg.event?.title || reg.workshop?.title}</strong>
-                      <span>{reg.event ? "Event" : "Workshop"}</span>
+                      <span>
+                        {reg.event ? "Event" : "Workshop"} · Registered{" "}
+                        {new Date(reg.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                      </span>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+                    <div className={styles.registrationActions}>
                       {registrationQrCodes[reg.id] && (
                         <DashboardQrButton
                           eventTitle={reg.event?.title || reg.workshop?.title || "Event"}
@@ -164,7 +167,7 @@ export default async function DashboardPage() {
                       )}
                       {/* Presence / status badge */}
                       {isAttended ? (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', background: 'rgba(34,197,94,0.12)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.35)', padding: '0.25rem 0.65rem', borderRadius: '9999px', fontSize: '0.75rem', fontWeight: 'bold' }}>
+                        <span className={styles.presentBadge}>
                           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="M5 13l4 4L19 7"/></svg>
                           Present
                         </span>
@@ -178,18 +181,14 @@ export default async function DashboardPage() {
 
                   {/* Dynamic form responses captured at registration time */}
                   {responseEntries.length > 0 && (
-                    <div style={{ width: '100%', borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '0.65rem', display: 'flex', flexWrap: 'wrap', gap: '0.5rem 1.5rem' }}>
+                    <dl className={styles.responseGrid}>
                       {responseEntries.map(([key, value]) => (
-                        <div key={key} style={{ display: 'flex', flexDirection: 'column', minWidth: '120px' }}>
-                          <span style={{ fontSize: '0.65rem', fontWeight: 'bold', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{key}</span>
-                          <span style={{ fontSize: '0.85rem', color: 'var(--text)', marginTop: '0.1rem' }}>{String(value) || '—'}</span>
+                        <div key={key} className={styles.responseField}>
+                          <dt className={styles.responseLabel}>{key}</dt>
+                          <dd className={styles.responseValue}>{String(value ?? "").trim() || "—"}</dd>
                         </div>
                       ))}
-                      <div style={{ display: 'flex', flexDirection: 'column', minWidth: '120px' }}>
-                        <span style={{ fontSize: '0.65rem', fontWeight: 'bold', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Registered On</span>
-                        <span style={{ fontSize: '0.85rem', color: 'var(--text)', marginTop: '0.1rem' }}>{new Date(reg.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
-                      </div>
-                    </div>
+                    </dl>
                   )}
                 </div>
               );
