@@ -6,7 +6,11 @@ import Link from "next/link";
 import { ArrowRightIcon } from "@/components/icons";
 import styles from "./EventModal.module.css";
 
-export function EventModal() {
+interface EventModalProps {
+  eventHref?: string;
+}
+
+export function EventModal({ eventHref = "/events" }: EventModalProps) {
   const [isOpen, setIsOpen] = useState(true);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -83,14 +87,14 @@ export function EventModal() {
         <div className={styles.footer}>
           <p className={styles.footerLabel}>
             <span className={styles.footerDot} aria-hidden="true" />
-            Horizon Fest 2027 · Esports registrations are live
+            Horizon Fest 2027 · Event registrations are live
           </p>
           <Link
-            href="/esports"
-            className={styles.esportsBtn}
+            href={eventHref}
+            className={styles.eventBtn}
             onClick={() => setIsOpen(false)}
           >
-            <span>Go to Esports</span>
+            <span>View Horizon Fest</span>
             <ArrowRightIcon />
           </Link>
         </div>

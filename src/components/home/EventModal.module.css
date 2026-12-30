@@ -111,7 +111,7 @@
   box-shadow: 0 0 10px rgba(249, 115, 22, 0.85);
 }
 
-.esportsBtn {
+.eventBtn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -133,25 +133,25 @@
     box-shadow 0.2s ease;
 }
 
-.esportsBtn:hover {
+.eventBtn:hover {
   transform: translateY(-2px);
   filter: brightness(1.07);
   box-shadow: 0 14px 30px rgba(249, 115, 22, 0.4);
   color: #fff;
 }
 
-.esportsBtn svg {
+.eventBtn svg {
   width: 15px;
   height: 15px;
   flex-shrink: 0;
   transition: transform 0.2s ease;
 }
 
-.esportsBtn:hover svg {
+.eventBtn:hover svg {
   transform: translateX(3px);
 }
 
-.esportsBtn:focus-visible {
+.eventBtn:focus-visible {
   outline: 2px solid var(--primary-light);
   outline-offset: 3px;
 }
@@ -179,24 +179,24 @@
     padding: 0.9rem 1rem;
   }
 
-  .esportsBtn {
+  .eventBtn {
     width: 100%;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .closeBtn,
-  .esportsBtn,
-  .esportsBtn svg {
+  .eventBtn,
+  .eventBtn svg {
     transition: none;
   }
 
   .closeBtn:hover,
-  .esportsBtn:hover {
+  .eventBtn:hover {
     transform: none;
   }
 
-  .esportsBtn:hover svg {
+  .eventBtn:hover svg {
     transform: none;
   }
 }

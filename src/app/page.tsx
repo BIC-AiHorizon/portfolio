@@ -38,6 +38,9 @@ const formatTimelineDate = (item: TimelineItem) => {
 
 export default async function Home() {
   const [events, workshops] = await getHomeTimeline();
+  const horizonFest = events.find((event) =>
+    event.title.toLowerCase().includes("horizon fest")
+  );
 
   return (
     <div className={styles.page}>
@@ -63,7 +66,9 @@ export default async function Home() {
           name: 'Biratnagar, Nepal',
         },
       }} />
-      <EventModal />
+      <EventModal
+        eventHref={horizonFest ? `/events/${horizonFest.id}` : "/events"}
+      />
 
       {/* ─── Hero Section ─── */}
       <section className={styles.hero}>
