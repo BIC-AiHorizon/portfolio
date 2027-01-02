@@ -2,6 +2,8 @@ export const VOTING_DEVICE_COOKIE = "aihorizon_voting_device";
 export const VOTING_DEVICE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 export const DEFAULT_VOTING_RADIUS_METERS = 100;
 export const MAX_ALLOWED_IPS = 20;
+export const VOTING_TIME_ZONE = "Asia/Kathmandu";
+export const TAB_SWITCH_FLAG_THRESHOLD = 2;
 
 /**
  * Cookies marked Secure are rejected by browsers on plain HTTP origins (e.g. a
@@ -24,6 +26,7 @@ export function shouldUseSecureCookies(
 
 export type PublicVotingSettings = {
   isOpen: boolean;
+  endsAt: string | null;
   networkLockEnabled: boolean;
   locationLockEnabled: boolean;
   venueLabel: string | null;
@@ -334,4 +337,115 @@ export function describeRadius(meters: number): string {
     return `${Number.isInteger(km) ? km : km.toFixed(1)} km`;
   }
   return `${meters} m`;
+}
+
+/**
+ * Voting is open only when the admin switch is on and the optional automatic
+ * deadline has not passed yet.
+ */
+export function isVotingOpen(
+  isOpen: boolean,
+  endsAt: Date | string | null | undefined,
+  now: Date = new Date()
+): boolean {
+  if (!isOpen) return false;
+  if (!endsAt) return true;
+
+  const deadline = endsAt instanceof Date ? endsAt : new Date(endsAt);
+  if (Number.isNaN(deadline.getTime())) return true;
+  return now.getTime() < deadline.getTime();
+}
+
+/** Formats a voting timestamp in the event's local timezone (Asia/Kathmandu). */
+export function formatVotingDateTime(
+  value: Date | string | null | undefined
+): string | null {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: VOTING_TIME_ZONE,
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).format(date);
+}
+
+/** Converts a timestamp to a `datetime-local` input value in Nepal time. */
+export function toVotingDateTimeLocalInput(
+  value: Date | string | null | undefined
+): string {
+  if (!value) return "";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: VOTING_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((item) => item.type === type)?.value ?? "";
+
+  return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
+}
+
+/**
+ * Parses a `datetime-local` value entered by the admin as Asia/Kathmandu time
+ * (UTC+05:45) and returns an ISO timestamp, or null when invalid/empty.
+ */
+export function parseVotingDateTimeLocalInput(value: string | null | undefined): string | null {
+  const trimmed = value?.trim() ?? "";
+  if (!trimmed) return null;
+
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(trimmed);
+  if (!match) return null;
+
+  const [, year, month, day, hour, minute, second = "0"] = match;
+  const yearNum = Number(year);
+  const monthNum = Number(month);
+  const dayNum = Number(day);
+  const hourNum = Number(hour);
+  const minuteNum = Number(minute);
+  const secondNum = Number(second);
+
+  if (
+    monthNum < 1 ||
+    monthNum > 12 ||
+    dayNum < 1 ||
+    dayNum > 31 ||
+    hourNum > 23 ||
+    minuteNum > 59 ||
+    secondNum > 59
+  ) {
+    return null;
+  }
+
+  // Nepal is a fixed UTC+05:45 offset with no daylight saving time.
+  const utcMs =
+    Date.UTC(yearNum, monthNum - 1, dayNum, hourNum, minuteNum, secondNum) -
+    (5 * 60 + 45) * 60_000;
+  const date = new Date(utcMs);
+  if (Number.isNaN(date.getTime())) return null;
+
+  // Reject overflowing dates such as 2027-02-31.
+  const check = new Date(utcMs + (5 * 60 + 45) * 60_000);
+  if (
+    check.getUTCFullYear() !== yearNum ||
+    check.getUTCMonth() !== monthNum - 1 ||
+    check.getUTCDate() !== dayNum
+  ) {
+    return null;
+  }
+
+  return date.toISOString();
 }

@@ -5,6 +5,7 @@ import {
   VOTING_DEVICE_COOKIE,
   getClientIpFromHeaders,
   isValidDeviceToken,
+  isVotingOpen,
   parseAllowedIps,
   type PublicVotingSettings,
   type PublicVotingState,
@@ -13,6 +14,7 @@ import {
 export type VotingSettingsRecord = {
   id: string;
   isOpen: boolean;
+  endsAt: Date | null;
   networkLockEnabled: boolean;
   allowedIps: string[];
   locationLockEnabled: boolean;
@@ -26,6 +28,7 @@ export type VotingSettingsRecord = {
 export const DEFAULT_VOTING_SETTINGS: VotingSettingsRecord = {
   id: "default",
   isOpen: true,
+  endsAt: null,
   networkLockEnabled: false,
   allowedIps: [],
   locationLockEnabled: false,
@@ -43,6 +46,7 @@ export async function getVotingSettings(): Promise<VotingSettingsRecord> {
   return {
     id: row.id,
     isOpen: row.isOpen,
+    endsAt: row.endsAt,
     networkLockEnabled: row.networkLockEnabled,
     allowedIps: parseAllowedIps(row.allowedIps),
     locationLockEnabled: row.locationLockEnabled,
@@ -57,7 +61,8 @@ export async function getVotingSettings(): Promise<VotingSettingsRecord> {
 /** Strips secrets (allowed network list, exact venue coordinates) before sending to voters. */
 export function toPublicVotingSettings(settings: VotingSettingsRecord): PublicVotingSettings {
   return {
-    isOpen: settings.isOpen,
+    isOpen: isVotingOpen(settings.isOpen, settings.endsAt),
+    endsAt: settings.endsAt ? settings.endsAt.toISOString() : null,
     networkLockEnabled: settings.networkLockEnabled,
     locationLockEnabled: settings.locationLockEnabled,
     venueLabel: settings.venueLabel,

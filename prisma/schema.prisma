@@ -236,14 +236,28 @@ model Vote {
 }
 
 model VotingSettings {
-  id                  String   @id @default("default")
-  isOpen              Boolean  @default(true)
-  networkLockEnabled  Boolean  @default(false)
-  allowedIps          Json?    // Array of allowed public IPs / CIDR ranges
-  locationLockEnabled Boolean  @default(false)
+  id                  String    @id @default("default")
+  isOpen              Boolean   @default(true)
+  endsAt              DateTime? // Automatic close time; voting is locked at/after this moment
+  networkLockEnabled  Boolean   @default(false)
+  allowedIps          Json?     // Array of allowed public IPs / CIDR ranges
+  locationLockEnabled Boolean   @default(false)
   venueLabel          String?
   venueLatitude       Float?
   venueLongitude      Float?
-  venueRadiusMeters   Int      @default(100)
-  updatedAt           DateTime @updatedAt
+  venueRadiusMeters   Int       @default(100)
+  updatedAt           DateTime  @updatedAt
+}
+
+model VotingActivity {
+  id               String    @id @default(uuid())
+  deviceHash       String    @unique // SHA-256 of the HttpOnly device cookie token
+  tabSwitchCount   Int       @default(0)
+  firstTabSwitchAt DateTime?
+  lastTabSwitchAt  DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([tabSwitchCount])
+  @@index([lastTabSwitchAt])
 }

@@ -3,9 +3,13 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  TAB_SWITCH_FLAG_THRESHOLD,
   isIpAllowed,
+  isVotingOpen,
   normalizeAllowedIpEntry,
   parseAllowedIpsText,
+  parseVotingDateTimeLocalInput,
+  toVotingDateTimeLocalInput,
 } from "@/lib/voting";
 import styles from "./VotingAdminClient.module.css";
 
@@ -21,6 +25,7 @@ export type AdminTeam = {
 
 export type AdminVotingSettings = {
   isOpen: boolean;
+  endsAt: string;
   networkLockEnabled: boolean;
   allowedIpsText: string;
   locationLockEnabled: boolean;
@@ -28,6 +33,15 @@ export type AdminVotingSettings = {
   venueLatitude: string;
   venueLongitude: string;
   venueRadiusMeters: string;
+};
+
+export type AdminTabSwitchRow = {
+  deviceHash: string;
+  teamName: string | null;
+  tabSwitchCount: number;
+  firstTabSwitchAtLabel: string | null;
+  lastTabSwitchAtLabel: string | null;
+  voteCastAtLabel: string | null;
 };
 
 type TeamModalState =
@@ -111,10 +125,12 @@ export function VotingAdminClient({
   initialSettings,
   teams,
   detectedIp,
+  tabSwitchReport,
 }: {
   initialSettings: AdminVotingSettings;
   teams: AdminTeam[];
   detectedIp: string | null;
+  tabSwitchReport: AdminTabSwitchRow[];
 }) {
   const router = useRouter();
 
@@ -370,6 +386,13 @@ export function VotingAdminClient({
     }
 
     const allowedIps = parseAllowedIpsText(settings.allowedIpsText);
+    const endsAtText = settings.endsAt.trim();
+    const parsedEndsAt = endsAtText ? parseVotingDateTimeLocalInput(endsAtText) : null;
+    if (endsAtText && !parsedEndsAt) {
+      setSettingsError("Enter a valid voting deadline.");
+      return;
+    }
+
     const latText = settings.venueLatitude.trim();
     const lngText = settings.venueLongitude.trim();
     const latitude = latText === "" ? null : Number(latText);
@@ -414,6 +437,7 @@ export function VotingAdminClient({
     try {
       const payload = {
         isOpen: settings.isOpen,
+        endsAt: parsedEndsAt,
         networkLockEnabled: settings.networkLockEnabled,
         allowedIps,
         locationLockEnabled: settings.locationLockEnabled,
@@ -435,6 +459,7 @@ export function VotingAdminClient({
 
       setSettings((previous) => ({
         ...previous,
+        endsAt: parsedEndsAt ? toVotingDateTimeLocalInput(parsedEndsAt) : "",
         allowedIpsText: allowedIps.join("\n"),
         venueLabel: previous.venueLabel.trim(),
         venueLatitude: latitude === null ? "" : String(latitude),
@@ -456,6 +481,8 @@ export function VotingAdminClient({
   const detectedIpAllowed = detectedIp
     ? isIpAllowed(detectedIp, allowedIpEntries)
     : false;
+  const parsedDeadline = parseVotingDateTimeLocalInput(settings.endsAt);
+  const effectiveIsOpen = isVotingOpen(settings.isOpen, parsedDeadline);
 
   return (
     <>
@@ -576,10 +603,10 @@ export function VotingAdminClient({
               </div>
               <span
                 className={`${styles.stateBadge} ${
-                  settings.isOpen ? styles.stateOpen : styles.stateClosed
+                  effectiveIsOpen ? styles.stateOpen : styles.stateClosed
                 }`}
               >
-                {settings.isOpen ? "Open" : "Closed"}
+                {effectiveIsOpen ? "Open" : "Closed"}
               </span>
             </div>
 
@@ -595,6 +622,21 @@ export function VotingAdminClient({
                 onChange={(next) => updateSetting("isOpen", next)}
                 label="Voting is open"
               />
+            </div>
+
+            <div className={styles.deadlineField}>
+              <label htmlFor="voting-ends-at">Voting deadline (Nepal time, optional)</label>
+              <input
+                id="voting-ends-at"
+                className="form-input"
+                type="datetime-local"
+                value={settings.endsAt}
+                onChange={(event) => updateSetting("endsAt", event.target.value)}
+              />
+              <p className={styles.helper}>
+                Voting closes automatically at this time, even if the switch above is on.
+                Leave blank for no automatic deadline.
+              </p>
             </div>
 
             <div className={styles.divider} />
@@ -805,6 +847,58 @@ export function VotingAdminClient({
           </form>
         </aside>
       </div>
+
+      <section className={`${styles.reportPanel} glass-card`}>
+        <div className={styles.reportHeader}>
+          <div>
+            <h2>Multiple tab switch report</h2>
+            <p>
+              Devices that switched tabs {TAB_SWITCH_FLAG_THRESHOLD}+ times while voting was
+              open.
+            </p>
+          </div>
+          <span className={styles.reportCount}>
+            {tabSwitchReport.length} flagged
+          </span>
+        </div>
+
+        {tabSwitchReport.length === 0 ? (
+          <div className={styles.reportEmpty}>
+            No devices with multiple tab switches have been detected.
+          </div>
+        ) : (
+          <div className={styles.reportTableWrap}>
+            <table className={styles.reportTable}>
+              <thead>
+                <tr>
+                  <th>Device</th>
+                  <th>Team voted</th>
+                  <th>Tab switches</th>
+                  <th>First switch</th>
+                  <th>Last switch</th>
+                  <th>Voted at</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tabSwitchReport.map((row) => (
+                  <tr key={row.deviceHash}>
+                    <td>
+                      <code title={row.deviceHash}>{row.deviceHash.slice(0, 12)}</code>
+                    </td>
+                    <td>{row.teamName ?? "No vote"}</td>
+                    <td>
+                      <strong>{row.tabSwitchCount}</strong>
+                    </td>
+                    <td>{row.firstTabSwitchAtLabel ?? "—"}</td>
+                    <td>{row.lastTabSwitchAtLabel ?? "—"}</td>
+                    <td>{row.voteCastAtLabel ?? "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       {teamModal && (
         <div

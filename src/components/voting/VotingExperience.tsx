@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
   describeRadius,
+  formatVotingDateTime,
   type PublicTeam,
   type PublicVotingSettings,
   type PublicVotingState,
@@ -209,6 +210,7 @@ export function VotingExperience({
     selectedTeam && votedTeamId && votedTeamId !== selectedTeam.id
   );
   const previousTeamLabel = votedTeamName ?? "your previous project";
+  const deadlineLabel = formatVotingDateTime(settings.endsAt);
 
   const syncStatus = useCallback(async () => {
     try {
@@ -264,6 +266,27 @@ export function VotingExperience({
       document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, [syncStatus]);
+
+  useEffect(() => {
+    if (!settings.isOpen) return;
+
+    const reportTabSwitch = () => {
+      if (document.visibilityState !== "hidden") return;
+
+      void fetch("/api/voting/activity", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ type: "tab_switch" }),
+        keepalive: true,
+      }).catch(() => {
+        // Activity reporting is best-effort and must not interrupt voting.
+      });
+    };
+
+    document.addEventListener("visibilitychange", reportTabSwitch);
+    return () => document.removeEventListener("visibilitychange", reportTabSwitch);
+  }, [settings.isOpen]);
 
   useEffect(() => {
     if (!selectedTeamId) return;
@@ -684,19 +707,29 @@ export function VotingExperience({
             </div>
 
             <div className={styles.teamHeroFooter}>
-              <div>
-                <p className={styles.footerLabel}>Voting rules</p>
-                <VotingRules settings={settings} />
-              </div>
+              {settings.isOpen ? (
+                <div>
+                  <p className={styles.footerLabel}>Voting rules</p>
+                  <VotingRules settings={settings} />
+                </div>
+              ) : (
+                <div>
+                  <p className={styles.footerLabel}>Final result</p>
+                  <p className={styles.changeHint}>
+                    Voting{" "}
+                    {deadlineLabel ? `ended on ${deadlineLabel}` : "is closed"}.
+                  </p>
+                </div>
+              )}
               <div className={styles.teamHeroActions}>
                 {team.hasVoted ? (
                   <span className={styles.votedCallout}>
                     <CheckIcon />
                     Your vote is on this team
                   </span>
-                ) : (
+                ) : settings.isOpen ? (
                   <>
-                    {votedTeamId && settings.isOpen && (
+                    {votedTeamId && (
                       <p className={styles.changeHint}>
                         Your current vote is on {votedTeamName ?? "another team"}.
                         Changing your vote will subtract it from there.
@@ -706,16 +739,11 @@ export function VotingExperience({
                       type="button"
                       className="btn-primary"
                       onClick={() => openVoteModal(team)}
-                      disabled={!settings.isOpen}
                     >
-                      {!settings.isOpen
-                        ? "Voting is closed"
-                        : votedTeamId
-                          ? "Change vote"
-                          : "Vote for this team"}
+                      {votedTeamId ? "Change vote" : "Vote for this team"}
                     </button>
                   </>
-                )}
+                ) : null}
                 <Link href="/vote" className={styles.secondaryLink}>
                   Explore other teams
                 </Link>
@@ -741,15 +769,21 @@ export function VotingExperience({
           Public Voting <span>Portal</span>
         </h1>
         <p className={styles.heroLead}>
-          Meet the teams, explore what they built, and vote for the solution that impresses
-          you most. Every device gets one vote, and you can change it until voting closes.
+          {settings.isOpen
+            ? "Meet the teams, explore what they built, and vote for the solution that impresses you most. Every device gets one vote, and you can change it until voting closes."
+            : "Public voting has ended. Final vote counts for every hackathon team are shown below."}
         </p>
 
         <div className={styles.heroMeta}>
           <span className={`${styles.statusText} ${settings.isOpen ? styles.statusOpen : styles.statusClosed}`}>
             <span className={styles.statusDot} />
-            {settings.isOpen ? "Voting is open" : "Voting is closed"}
+            {settings.isOpen ? "Voting is open" : "Voting has ended"}
           </span>
+          {settings.isOpen && deadlineLabel && (
+            <span className={styles.statItem}>
+              Closes: <strong>{deadlineLabel}</strong>
+            </span>
+          )}
           <span className={styles.statItem}>
             <strong>{teams.length}</strong> {teams.length === 1 ? "team" : "teams"}
           </span>
@@ -764,10 +798,12 @@ export function VotingExperience({
         </div>
       </section>
 
-      <section className={styles.rulesBar} aria-label="Voting rules">
-        <span className={styles.rulesBarLabel}>Voting rules</span>
-        <VotingRules settings={settings} />
-      </section>
+      {settings.isOpen && (
+        <section className={styles.rulesBar} aria-label="Voting rules">
+          <span className={styles.rulesBarLabel}>Voting rules</span>
+          <VotingRules settings={settings} />
+        </section>
+      )}
 
       {!settings.isOpen && (
         <div className={styles.closedBanner} role="status">
@@ -775,7 +811,10 @@ export function VotingExperience({
             <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
             <path d="M7 11V7a5 5 0 0 1 10 0v4" />
           </svg>
-          <span>Voting is currently closed. You can still browse the teams and their solutions.</span>
+          <span>
+            Voting {deadlineLabel ? `ended on ${deadlineLabel}` : "is closed"}. Results are
+            final and can no longer be changed.
+          </span>
         </div>
       )}
 
@@ -783,7 +822,9 @@ export function VotingExperience({
         <div>
           <h2 className={styles.sectionTitle}>Hackathon Teams</h2>
           <p className={styles.sectionDesc}>
-            Read each team&apos;s solution, then cast your vote from your own device.
+            {settings.isOpen
+              ? "Read each team's solution, then cast your vote from your own device."
+              : "Read each team's solution and final vote count."}
           </p>
         </div>
       </div>
@@ -826,26 +867,26 @@ export function VotingExperience({
                   <Link href={`/vote/${team.id}`} className={styles.detailLink}>
                     Details
                   </Link>
-                  <button
-                    type="button"
-                    className={
-                      team.hasVoted
-                        ? styles.votedButton
-                        : settings.isOpen && votedTeamId
-                          ? "btn-secondary"
-                          : "btn-primary"
-                    }
-                    onClick={() => openVoteModal(team)}
-                    disabled={!settings.isOpen || team.hasVoted}
-                  >
-                    {team.hasVoted
-                      ? "Voted"
-                      : !settings.isOpen
-                        ? "Closed"
+                  {settings.isOpen && (
+                    <button
+                      type="button"
+                      className={
+                        team.hasVoted
+                          ? styles.votedButton
+                          : votedTeamId
+                            ? "btn-secondary"
+                            : "btn-primary"
+                      }
+                      onClick={() => openVoteModal(team)}
+                      disabled={team.hasVoted}
+                    >
+                      {team.hasVoted
+                        ? "Voted"
                         : votedTeamId
                           ? "Change vote"
                           : "Vote"}
-                  </button>
+                    </button>
+                  )}
                 </div>
               </div>
             </article>

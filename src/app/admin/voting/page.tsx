@@ -11,8 +11,14 @@ import {
 } from "@/lib/voting-server";
 import { getVotingQrDataUrl } from "@/lib/qr-cache";
 import {
+  TAB_SWITCH_FLAG_THRESHOLD,
+  formatVotingDateTime,
+  toVotingDateTimeLocalInput,
+} from "@/lib/voting";
+import {
   VotingAdminClient,
   type AdminTeam,
+  type AdminTabSwitchRow,
   type AdminVotingSettings,
 } from "@/components/admin/VotingAdminClient";
 import styles from "./AdminVoting.module.css";
@@ -30,22 +36,53 @@ export default async function AdminVotingPage() {
     redirect("/");
   }
 
-  const [settings, teams, baseUrl, uniqueDevices, detectedIp] = await Promise.all([
-    getVotingSettings(),
-    prisma.team.findMany({
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      select: {
-        id: true,
-        name: true,
-        solution: true,
-        createdAt: true,
-        _count: { select: { votes: true } },
-      },
-    }),
-    getPublicBaseUrl(),
-    prisma.vote.groupBy({ by: ["deviceHash"] }),
-    getCurrentRequestIp(),
-  ]);
+  const [settings, teams, baseUrl, uniqueDevices, detectedIp, tabSwitchActivities] =
+    await Promise.all([
+      getVotingSettings(),
+      prisma.team.findMany({
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        select: {
+          id: true,
+          name: true,
+          solution: true,
+          createdAt: true,
+          _count: { select: { votes: true } },
+        },
+      }),
+      getPublicBaseUrl(),
+      prisma.vote.groupBy({ by: ["deviceHash"] }),
+      getCurrentRequestIp(),
+      prisma.votingActivity.findMany({
+        where: { tabSwitchCount: { gte: TAB_SWITCH_FLAG_THRESHOLD } },
+        orderBy: [{ tabSwitchCount: "desc" }, { lastTabSwitchAt: "desc" }],
+        take: 100,
+      }),
+    ]);
+
+  const flaggedHashes = tabSwitchActivities.map((activity) => activity.deviceHash);
+  const flaggedVotes = flaggedHashes.length
+    ? await prisma.vote.findMany({
+        where: { deviceHash: { in: flaggedHashes } },
+        select: {
+          deviceHash: true,
+          createdAt: true,
+          team: { select: { name: true } },
+        },
+      })
+    : [];
+  const voteByDevice = new Map(flaggedVotes.map((vote) => [vote.deviceHash, vote]));
+
+  const tabSwitchReport: AdminTabSwitchRow[] = tabSwitchActivities.map((activity) => {
+    const vote = voteByDevice.get(activity.deviceHash);
+    return {
+      deviceHash: activity.deviceHash,
+      teamName: vote?.team.name ?? null,
+      tabSwitchCount: activity.tabSwitchCount,
+      firstTabSwitchAtLabel: formatVotingDateTime(activity.firstTabSwitchAt),
+      lastTabSwitchAtLabel: formatVotingDateTime(activity.lastTabSwitchAt),
+      voteCastAtLabel: vote ? formatVotingDateTime(vote.createdAt) : null,
+    };
+  });
 
   const adminTeams: AdminTeam[] = await Promise.all(
     teams.map(async (team) => {
@@ -64,6 +101,7 @@ export default async function AdminVotingPage() {
 
   const initialSettings: AdminVotingSettings = {
     isOpen: settings.isOpen,
+    endsAt: toVotingDateTimeLocalInput(settings.endsAt),
     networkLockEnabled: settings.networkLockEnabled,
     allowedIpsText: settings.allowedIps.join("\n"),
     locationLockEnabled: settings.locationLockEnabled,
@@ -135,8 +173,8 @@ export default async function AdminVotingPage() {
         <h1 className={styles.title}>Hackathon Voting</h1>
         <p className={styles.subtitle}>
           Add teams with their name and solution, share each team&apos;s auto-generated
-          QR code, and lock voting to your venue network and location. Each device gets
-          one vote total and can change it later.
+          QR code, and lock voting to your venue network, location, and deadline. Each
+          device gets one vote total and can change it later.
         </p>
       </div>
 
@@ -156,6 +194,7 @@ export default async function AdminVotingPage() {
         initialSettings={initialSettings}
         teams={adminTeams}
         detectedIp={detectedIp}
+        tabSwitchReport={tabSwitchReport}
       />
     </div>
   );

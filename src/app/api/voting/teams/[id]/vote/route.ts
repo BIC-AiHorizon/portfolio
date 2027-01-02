@@ -10,6 +10,7 @@ import {
   haversineDistanceMeters,
   isIpAllowed,
   isValidDeviceToken,
+  isVotingOpen,
 } from "@/lib/voting";
 
 const voteSchema = z.object({
@@ -96,11 +97,16 @@ export async function POST(
       );
     }
 
-    if (!settings.isOpen) {
+    if (!isVotingOpen(settings.isOpen, settings.endsAt)) {
+      const deadlinePassed = Boolean(
+        settings.endsAt && new Date() >= settings.endsAt
+      );
       return respond(
         {
           code: "VOTING_CLOSED",
-          message: "Voting is currently closed for this hackathon.",
+          message: deadlinePassed
+            ? "Voting has ended for this hackathon."
+            : "Voting is currently closed for this hackathon.",
         },
         403
       );

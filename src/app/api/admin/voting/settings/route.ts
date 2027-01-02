@@ -6,6 +6,7 @@ import { normalizeAllowedIpEntry, parseAllowedIps } from "@/lib/voting";
 
 const settingsSchema = z.object({
   isOpen: z.boolean(),
+  endsAt: z.string().trim().nullish(),
   networkLockEnabled: z.boolean(),
   allowedIps: z.array(z.string()).optional().default([]),
   locationLockEnabled: z.boolean(),
@@ -42,6 +43,7 @@ export async function PUT(req: Request) {
 
     const {
       isOpen,
+      endsAt: rawEndsAt,
       networkLockEnabled,
       locationLockEnabled,
       venueLabel,
@@ -49,6 +51,22 @@ export async function PUT(req: Request) {
       venueLongitude,
       venueRadiusMeters,
     } = parsed.data;
+
+    let endsAt: Date | null | undefined;
+    if (rawEndsAt === undefined) {
+      endsAt = undefined;
+    } else if (!rawEndsAt) {
+      endsAt = null;
+    } else {
+      const parsedEndsAt = new Date(rawEndsAt);
+      if (Number.isNaN(parsedEndsAt.getTime())) {
+        return NextResponse.json(
+          { message: "The voting deadline is not a valid date and time." },
+          { status: 400 }
+        );
+      }
+      endsAt = parsedEndsAt;
+    }
 
     const invalidIp = parsed.data.allowedIps
       .map((entry) => entry.trim())
@@ -86,6 +104,7 @@ export async function PUT(req: Request) {
 
     const sharedData = {
       isOpen,
+      ...(endsAt !== undefined ? { endsAt } : {}),
       networkLockEnabled,
       allowedIps,
       locationLockEnabled,
